@@ -1,0 +1,24 @@
+.DS_Store
+*.log
+*.pid
+
+# Local development and test artifacts: never publish ROMs, saves or keys.
+test/
+test-profile/
+test-private/
+test-shots/
+node_modules/
+.npm-cache/
+desktop-home/
+safari-*.png
+iphone-*.png
+server.pid
+desktop.pid
+
+# Rust build output
+wasm/target/
+vendor/**/target/
+vendor/**/.git/
+
+# wasm-pack regenerates this and would otherwise hide the built package.
+web/pkg/.gitignore

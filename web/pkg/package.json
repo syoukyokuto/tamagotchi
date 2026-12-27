@@ -1,0 +1,17 @@
+{
+  "name": "paradise-wasm",
+  "type": "module",
+  "description": "WebAssembly binding for the Capybara Sonix SNC73410 emulator core",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "files": [
+    "paradise_wasm_bg.wasm",
+    "paradise_wasm.js",
+    "paradise_wasm.d.ts"
+  ],
+  "main": "paradise_wasm.js",
+  "types": "paradise_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

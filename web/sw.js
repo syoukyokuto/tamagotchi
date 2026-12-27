@@ -1,0 +1,86 @@
+// Offline app-shell cache.  User ROMs and saves live in IndexedDB and are never
+// fetched by this service worker or sent anywhere.
+const VERSION = 'paradise-web-v7';
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './worker.js',
+  './db.js',
+  './audio.js',
+  './modifier.js',
+  './manifest.webmanifest',
+  './pkg/paradise_wasm.js',
+  './pkg/paradise_wasm_bg.wasm',
+  './icons/favicon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './THIRD_PARTY_NOTICES.md',
+  './LICENSE',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(VERSION).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          return response;
+        }
+      } catch (_) {
+        // Offline, or the server is unreachable: use the cached app shell.
+      }
+      const cache = await caches.open(VERSION).catch(() => null);
+      if (cache) {
+        const direct = await cache.match(request);
+        if (direct) return direct;
+        const index = await cache.match('./index.html');
+        if (index) return index;
+        const root = await cache.match('./');
+        if (root) return root;
+      }
+      return new Response(
+        '<!doctype html><meta charset="utf-8"><title>Paradise Web 离线</title><p>离线缓存尚未准备好，请恢复网络后重试一次。</p>',
+        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+      );
+    })());
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
+        }
+        return response;
+      }).catch(() => Response.error());
+    }),
+  );
+});

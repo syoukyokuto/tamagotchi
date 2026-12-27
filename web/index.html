@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#5b4bd6">
+  <meta name="description" content="在浏览器中运行你自己的 Tamagotchi Paradise ROM。本地处理、离线可用、无需上传。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Paradise Web">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Paradise Web · 拓麻歌子乐园模拟器</title>
+</head>
+<body>
+  <div id="app" class="app" data-state="empty">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img">
+            <defs>
+              <linearGradient id="eggGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#bdf4ff"/>
+                <stop offset=".55" stop-color="#b9a6ff"/>
+                <stop offset="1" stop-color="#ff8ad8"/>
+              </linearGradient>
+            </defs>
+            <path d="M32 5C19 5 10 25 10 40c0 11 9 19 22 19s22-8 22-19C54 25 45 5 32 5Z" fill="url(#eggGrad)"/>
+            <rect x="21" y="26" width="22" height="20" rx="5" fill="#17204b"/>
+            <rect x="25" y="30" width="14" height="12" rx="2" fill="#6de2ff" opacity=".8"/>
+            <circle cx="22" cy="51" r="2.6" fill="#fff" opacity=".85"/>
+            <circle cx="32" cy="53" r="2.6" fill="#fff" opacity=".85"/>
+            <circle cx="42" cy="51" r="2.6" fill="#fff" opacity=".85"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>Paradise Web</strong>
+          <small>拓麻歌子乐园 · 本地模拟器</small>
+        </span>
+      </div>
+      <div class="topbar-right">
+        <div id="statusPill" class="status-pill" aria-live="polite">未载入 ROM</div>
+        <div class="top-actions" role="group" aria-label="应用操作">
+          <button id="btnSaves" class="chip-btn" type="button" disabled>存档</button>
+          <button id="btnSettings" class="chip-btn" type="button" disabled>设置</button>
+          <button id="btnFullscreen" class="chip-btn" type="button" disabled>全屏</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="insecureBanner" class="insecure-banner" role="status" hidden>
+      <strong>当前是 HTTP 不安全上下文。</strong>
+      iOS 27 Safari 会在此模式下关闭 JavaScript / WebAssembly JIT，模拟器会明显变慢；
+      离线安装也需要 HTTPS。请使用部署后的 HTTPS 地址。
+    </div>
+
+    <main class="stage">
+      <section class="device-column" aria-label="模拟器">
+        <div class="device-shell" id="deviceShell">
+          <div class="device-topline">
+            <span class="device-brand">PARADISE</span>
+            <span class="device-web">WEB</span>
+            <span class="power-led" id="powerLed" aria-hidden="true"></span>
+          </div>
+          <div class="screen-bezel">
+            <div class="screen-viewport" id="screenViewport" aria-label="游戏屏幕，双指可缩放">
+              <div class="screen-zoom" id="screenZoom">
+                <canvas id="screen" width="128" height="128" aria-label="拓麻歌子游戏画面"></canvas>
+              </div>
+              <div class="screen-glare" aria-hidden="true"></div>
+              <div class="wake-hint" id="wakeHint">
+                <span>按 <b>A</b> 唤醒</span>
+                <small>首次开机可能需要设置日期与时间</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="button-row" role="group" aria-label="A B C 按键">
+              <button class="tama-btn btn-a" type="button" data-button="a" aria-label="A 键">A</button>
+              <button class="tama-btn btn-b" type="button" data-button="b" aria-label="B 键">B</button>
+              <button class="tama-btn btn-c" type="button" data-button="c" aria-label="C 键">C</button>
+            </div>
+            <div class="wheel-row" role="group" aria-label="旋钮">
+              <span class="wheel-label">旋钮</span>
+              <div class="wheel">
+                <button class="wheel-btn wheel-left" type="button" data-wheel="left" aria-label="旋钮向左转">◀</button>
+                <button class="wheel-btn wheel-press" type="button" data-wheel="press" aria-label="旋钮按下">●</button>
+                <button class="wheel-btn wheel-right" type="button" data-wheel="right" aria-label="旋钮向右转">▶</button>
+              </div>
+              <span class="wheel-hint">短按 / 长按</span>
+            </div>
+          </div>
+          <div class="device-foot">A 选择 · B 确认 · C 取消 · 双指缩放屏幕</div>
+        </div>
+        <p class="device-note">非官方粉丝项目 · 仅用于运行你本人拥有的设备 ROM</p>
+      </section>
+
+      <aside class="side-panel" aria-label="提示与状态">
+        <div class="panel-card current-card">
+          <div class="card-kicker">当前存档</div>
+          <div class="current-slot-name" id="currentSlotName">尚未开始</div>
+          <div class="current-slot-meta" id="currentSlotMeta">导入 ROM 后即可开始</div>
+          <button id="btnQuickSave" class="primary small" type="button" disabled>立即保存</button>
+        </div>
+        <div class="panel-card">
+          <div class="card-kicker">操作方式</div>
+          <ul class="tips-list">
+            <li><span class="tip-key">A</span><span>选择 / 前进</span></li>
+            <li><span class="tip-key">B</span><span>确认 / 决定</span></li>
+            <li><span class="tip-key">C</span><span>取消 / 返回</span></li>
+            <li><span class="tip-key">◀ ▶</span><span>转动旋钮 = 移动选择</span></li>
+            <li><span class="tip-key">●</span><span>按下旋钮 = 确认，长按打开特殊菜单</span></li>
+            <li><span class="tip-key">A+C</span><span>重置游戏</span></li>
+          </ul>
+        </div>
+        <div class="panel-card">
+          <div class="card-kicker">完全离线</div>
+          <p class="panel-text">ROM 与存档只保存在这台设备的浏览器里。关闭页面后，下次打开会自动补偿经过的游戏时间。首次使用请添加到主屏幕。</p>
+          <div class="metric-line">
+            <span>目标速度</span>
+            <strong id="speedMetric">—</strong>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Capybara 核心 · GPL-3.0</span>
+      <span class="dot">·</span>
+      <span>不上传 ROM、存档或设备密钥</span>
+    </footer>
+
+    <button id="btnExitFocus" class="exit-focus" type="button" hidden>退出全屏模式</button>
+  </div>
+
+  <!-- First-run / import ROM dialog -->
+  <dialog id="importDialog" class="modal import-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">本地导入</div>
+        <h2 id="importTitle">导入你的 ROM</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="importDialog" aria-label="关闭" hidden>×</button>
+    </div>
+    <div class="modal-body">
+      <p id="importIntro" class="modal-lead">请选择从你自己实体机读出的 16 MiB Flash 备份。文件只在这台设备的浏览器中读取，不会上传。</p>
+      <div class="drop-zone" id="romDrop" tabindex="0" role="button" aria-controls="romFile">
+        <div class="drop-icon" aria-hidden="true">＋</div>
+        <div class="drop-title" id="romDropTitle">选择或拖入 ROM 文件</div>
+        <div class="drop-sub" id="romDropSub">支持 16 MiB .bin / .rom，也支持已准备的 .h717rom 包</div>
+        <input id="romFile" type="file" accept=".bin,.rom,.dump,.raw,.h717rom,application/octet-stream" hidden>
+      </div>
+      <div class="form-row">
+        <label for="romKey">设备密钥</label>
+        <input id="romKey" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="例如 1A2B3C4D">
+        <small id="romKeyHelp">8 位十六进制。仅用于本机解密启动代码，不会上传；导入 .h717rom 包时不需要填写。</small>
+      </div>
+      <div id="importError" class="form-error" role="alert" hidden></div>
+      <div class="privacy-note">
+        <strong>隐私说明</strong>
+        <span>文件只在浏览器内处理。ROM、存档和设备密钥都留在本机 IndexedDB / 本地存储中。最终部署的网站不包含任何 ROM。</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" type="button" id="btnImportCancel" data-close="importDialog">取消</button>
+      <button class="primary" type="button" id="btnImportStart">导入并开始</button>
+    </div>
+  </dialog>
+
+  <!-- Save slots dialog -->
+  <dialog id="savesDialog" class="modal wide-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">本机存档</div>
+        <h2>存档管理</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="savesDialog" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="save-summary">
+        <div>
+          <div class="card-kicker">当前存档</div>
+          <div id="saveCurrentName" class="save-current-name">—</div>
+          <div id="saveCurrentMeta" class="save-current-meta">—</div>
+        </div>
+        <div class="save-summary-actions">
+          <button id="btnSaveNow" class="primary small" type="button">立即保存</button>
+          <button id="btnDuplicateSave" class="secondary small" type="button">复制一份</button>
+        </div>
+      </div>
+      <div class="save-toolbar">
+        <button id="btnImportSave" class="secondary small" type="button">导入存档文件</button>
+        <button id="btnExportSave" class="secondary small" type="button">导出当前存档</button>
+        <button id="btnBaseNew" class="secondary small" type="button">从原始 ROM 进度新建</button>
+        <input id="saveFileInput" type="file" accept=".json,application/json,.pwsave" hidden>
+      </div>
+      <div class="save-list-head"><span>全部存档</span><span>按最近使用排序</span></div>
+      <div id="saveList" class="save-list"></div>
+      <p class="modal-footnote">自动存档会在游戏过程中和切到后台时写入当前存档。清理浏览器网站数据会清除本机存档；请用“导出当前存档”保留备份。</p>
+    </div>
+  </dialog>
+
+  <!-- Settings dialog -->
+  <dialog id="settingsDialog" class="modal wide-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">偏好设置</div>
+        <h2>设置</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="settingsDialog" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body settings-body">
+      <section class="settings-section">
+        <h3>声音</h3>
+        <label class="switch-row" for="soundToggle">
+          <span>
+            <strong>开启蜂鸣器声音</strong>
+            <small>Capybara 核心的 PWM 音频，实时合成</small>
+          </span>
+          <input id="soundToggle" type="checkbox" checked>
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+        <label class="slider-row" for="volumeRange">
+          <span>音量</span>
+          <input id="volumeRange" type="range" min="0" max="100" step="1" value="65">
+          <output id="volumeValue">65</output>
+        </label>
+      </section>
+      <section class="settings-section">
+        <h3>速度与暂停</h3>
+        <div class="segmented" id="speedButtons" role="group" aria-label="游戏速度">
+          <button type="button" data-speed="0.5">0.5×</button>
+          <button type="button" data-speed="1">1×</button>
+          <button type="button" data-speed="2">2×</button>
+          <button type="button" data-speed="4">4×</button>
+        </div>
+        <div class="inline-actions">
+          <button id="btnPause" class="secondary small" type="button">暂停</button>
+          <button id="btnZoomReset" class="secondary small" type="button">重置屏幕缩放</button>
+        </div>
+        <p class="setting-help">游戏速度会同时推进模拟器周期和 RTC，加速时蜂鸣器仍保持正常音高。实际可达速度受设备性能限制，本机诊断显示约 4 秒滚动平均值。</p>
+      </section>
+      <section class="settings-section">
+        <h3>存档修改器（本机）</h3>
+        <p class="setting-help">时间跳跃、金币与道具修改都只作用于你自己的本机存档。每次写入前会自动创建一个“修改前备份”存档，宠物和进度字段会在写入前校验保持不变。</p>
+        <div class="inline-actions">
+          <button id="btnOpenModifier" class="secondary small" type="button">打开修改器</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3>本机诊断</h3>
+        <div class="diagnostics" id="diagnostics">
+          <div><span>实测速度（滚动）</span><strong id="diagSpeed">—</strong></div>
+          <div><span>累计模拟时间</span><strong id="diagGuest">—</strong></div>
+          <div><span>累计指令</span><strong id="diagInstr">—</strong></div>
+          <div><span>等待跳过</span><strong id="diagWaits">—</strong></div>
+          <div><span>当前 PC</span><strong id="diagPc">—</strong></div>
+          <div><span>错误</span><strong id="diagError">—</strong></div>
+          <div><span>音频</span><strong id="diagAudio">—</strong></div>
+          <div><span>安全上下文</span><strong id="diagContext">—</strong></div>
+        </div>
+        <p class="setting-help">速度以原机 96 MHz 为 1×。这里的数字只用于调试，不代表游戏成就。</p>
+      </section>
+      <section class="settings-section">
+        <h3>ROM 与安装</h3>
+        <div class="rom-info">
+          <div><span>当前 ROM</span><strong id="settingRomName">—</strong></div>
+          <div><span>来源</span><strong id="settingRomSource">—</strong></div>
+          <div><span>大小</span><strong id="settingRomSize">—</strong></div>
+        </div>
+        <div class="inline-actions">
+          <button id="btnReplaceRom" class="secondary small" type="button">导入其他 ROM</button>
+          <button id="btnInstall" class="secondary small" type="button" hidden>安装到主屏幕</button>
+        </div>
+        <p class="setting-help" id="installHelp">iPhone Safari：点击分享按钮，然后选择“添加到主屏幕”。添加到主屏幕后可以全屏、离线使用。</p>
+      </section>
+      <section class="settings-section about-section">
+        <h3>关于</h3>
+        <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC 与道具目录扫描参考 TamaParadiseModifier 和 <a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
+        <p class="setting-help"><a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Local save modifier dialog -->
+  <dialog id="modifierDialog" class="modal wide-modal modifier-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">本机存档修改</div>
+        <h2>修改器</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="modifierDialog" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="modifierStatus" class="modifier-status">正在读取存档…</div>
+      <section class="settings-section">
+        <h3>时间跳跃</h3>
+        <p class="setting-help">相当于让游戏离线一段时间后恢复：推进 RTC 并触发游戏的离线补偿。会按时间改变宠物状态和游戏事件，不能保证可以撤销；需要回退时请使用自动创建的备份存档。</p>
+        <div class="inline-actions">
+          <button class="secondary small" type="button" data-skip-seconds="3600">+1 小时</button>
+          <button class="secondary small" type="button" data-skip-seconds="21600">+6 小时</button>
+          <button class="secondary small" type="button" data-skip-seconds="86400">+1 天</button>
+          <button class="secondary small" type="button" data-skip-seconds="604800">+7 天</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3>金币（Tamapoints）</h3>
+        <div class="modifier-line"><span>当前金币</span><strong id="modPoints">—</strong></div>
+        <div class="modifier-inline">
+          <label class="modifier-field" for="modPointsInput">设置为
+            <input id="modPointsInput" type="number" min="0" max="99999" step="1" inputmode="numeric">
+          </label>
+          <button id="btnModPointsApply" class="primary small" type="button">应用金币</button>
+          <button id="btnModPointsMax" class="secondary small" type="button">设为 99,999</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3>道具</h3>
+        <div class="modifier-line"><span>背包已有</span><strong id="modItemSummary">—</strong></div>
+        <label class="modifier-field" for="modItemSelect">选择道具
+          <select id="modItemSelect"></select>
+        </label>
+        <div class="modifier-inline">
+          <label class="modifier-field" for="modItemCountInput">数量
+            <input id="modItemCountInput" type="number" min="0" max="15" step="1" inputmode="numeric">
+          </label>
+          <button id="btnModItemApply" class="primary small" type="button">应用该项</button>
+        </div>
+        <div class="inline-actions">
+          <button id="btnModFillItems" class="secondary small" type="button">全部现有道具补满（15）</button>
+          <button id="btnModAddMissing" class="secondary small" type="button">添加全部缺失普通道具</button>
+        </div>
+        <p class="setting-help" id="modCatalogHelp">道具名称从你自己的 ROM 扫描得到，不随网站发布；添加缺失道具会跳过游戏的固定道具。</p>
+      </section>
+      <section class="settings-section">
+        <h3>宠物（只读）</h3>
+        <div class="modifier-pet" id="modPet">—</div>
+        <p class="setting-help">金币和道具修改会在写入前后比较宠物、星球等级和养成字段，拒绝任何会改变它们的写入。</p>
+      </section>
+      <div id="modifierError" class="form-error" role="alert" hidden></div>
+      <p class="modal-footnote">修改器只修改本机当前存档；写入后游戏会按修改后的存档重新载入。每次应用前会自动生成一个“修改前备份”存档。</p>
+    </div>
+  </dialog>
+
+  <!-- Rename dialog -->
+  <dialog id="renameDialog" class="modal small-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">存档</div>
+        <h2>重命名存档</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="renameDialog" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="form-row" for="renameInput">
+        <span>名称</span>
+        <input id="renameInput" type="text" maxlength="32" autocomplete="off">
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" type="button" data-close="renameDialog">取消</button>
+      <button class="primary" type="button" id="btnRenameConfirm">保存名称</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmation dialog -->
+  <dialog id="confirmDialog" class="modal small-modal">
+    <div class="modal-body confirm-body">
+      <div class="confirm-icon" aria-hidden="true">!</div>
+      <h2 id="confirmTitle">确认</h2>
+      <p id="confirmText"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" type="button" data-close="confirmDialog">取消</button>
+      <button class="danger" type="button" id="btnConfirmOk">确认</button>
+    </div>
+  </dialog>
+
+  <div id="busyOverlay" class="busy-overlay" hidden role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div id="busyText">正在准备…</div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
