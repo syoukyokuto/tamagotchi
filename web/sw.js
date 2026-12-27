@@ -32,11 +32,24 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const hadOldCache = keys.some((key) => key !== VERSION);
+    await Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key)));
+    await self.clients.claim();
+    // An already-open installed PWA keeps executing the previous app shell
+    // until the new Service Worker takes over.  Reload same-scope windows once
+    // when this activation replaced an older cache, so a deployed update is
+    // picked up on the first reopen instead of needing a second launch.
+    if (hadOldCache) {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        if (client.url.startsWith(self.registration.scope)) {
+          client.navigate(client.url).catch(() => {});
+        }
+      }
+    }
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
