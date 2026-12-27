@@ -5,6 +5,7 @@
 （H717 / Sonix SNC73410 端口），所有 ROM、存档和设备密钥都只留在你的设备上。
 
 - 源代码：<https://github.com/syoukyokuto/tamagotchi>
+- 在线站点：<https://syoukyokuto.github.io/tamagotchi/>
 
 > 本项目与 Bandai 没有任何关联。Tamagotchi 是 Bandai 的商标。
 > 本仓库和部署站点不包含 ROM、固件、存档或设备密钥。
