@@ -35,11 +35,12 @@ for (const id of [
   'btnModItemApply', 'btnModFillItems', 'btnModAddMissing', 'modPet',
   'modCatalogHelp',
   'modifierAdvanced', 'modAdvancedDirtyHint', 'modAppearanceHelp',
-  'modPreviewBefore', 'modPreviewAfter', 'modPreviewStatus', 'modColorSwatches',
+  'modPreviewBefore', 'modPreviewAfter', 'modPreviewBeforeLabel', 'modPreviewAfterLabel',
+  'modPreviewStatus', 'modColorSwatches',
   'modChar', 'modEyes', 'modColor', 'modAge',
   'modHunger', 'modHappy', 'modCleanliness', 'modFuel', 'modMistakes',
   'modMeals', 'modHappyCount', 'modSick', 'modVitamin', 'modClearPoop',
-  'btnModCareFill', 'modLevel', 'modCells', 'modCellsHelp', 'modPlanetBox',
+  'btnModCareFill', 'modLevel', 'modField', 'modFieldHelp', 'modCells', 'modCellsHelp', 'modPlanetBox',
   'modPlanet', 'modPlanetAccess0', 'modPlanetAccess1', 'modPlanetAccess2',
   'modBook', 'modBookHelp', 'btnModBookAll', 'btnModBookLock',
   'modMissions', 'modMissionsHelp', 'btnModMissionsAll', 'btnModMissionsReset',
@@ -1124,6 +1125,72 @@ function refreshModifierEyeSelect() {
   fillModifierEyeSelect(dom.modEyes, info.characters, body.stage, preferred, body.id);
 }
 
+function modifierFieldTarget(info) {
+  if (!info?.field?.names) return null;
+  const index = Number(dom.modField.value);
+  if (!Number.isInteger(index) || index < 0 || index >= info.field.names.length) return null;
+  return { index, name: info.field.names[index], fieldId: info.field.ids[index] };
+}
+
+function fieldCharacterFor(info, id, targetFieldId) {
+  const entry = info.characters?.find((character) => character.id === id);
+  if (!entry || !info.field?.ids?.includes(entry.field) || !info.field.ids.includes(targetFieldId)) return null;
+  const group = (field) => info.characters
+    .filter((character) => character.stage === entry.stage && character.field === field)
+    .sort((a, b) => a.id - b.id);
+  const source = group(entry.field);
+  const target = group(targetFieldId);
+  if (!source.length || source.length !== target.length) return null;
+  const index = source.findIndex((character) => character.id === id);
+  return index >= 0 ? (target[index]?.id ?? null) : null;
+}
+
+function modifierFieldHelp(info) {
+  if (!info?.field) return '当前版本没有可切换的区域字段。';
+  if (info.field.six) return '当前是六区域 ROM；当前 Tama 的三区域切换暂不支持，区域存档切换仍需设备菜单方案。';
+  if (!info.field.supported) return '当前存档没有可切换的区域字段。';
+  const target = modifierFieldTarget(info);
+  const fieldText = target && target.index !== info.field.value
+    ? `${info.field.name} → ${target.name}`
+    : `当前区域：${info.field.name}`;
+  const level = info.pet?.level;
+  const levelNote = Number.isInteger(level) && level < 4 ? `（当前星球等级 ${level}；原版需 4 级）` : '';
+  let mappingNote = '如 MEOWTCHI → WOLFTCHI';
+  if (target && target.index !== info.field.value && info.pet?.characterId) {
+    const mapped = fieldCharacterFor(info, info.pet.characterId, target.fieldId);
+    if (mapped) mappingNote = `${info.pet.characterName || '#' + info.pet.characterId} → ${modifierCharacterName(info, mapped)}`;
+  }
+  return `${fieldText}${levelNote}。原版在星球等级 4、青年期前可从游戏 care 菜单的 Fields 切换，成体后锁定。`
+    + `本修改器会直接改写当前区域，并把当前 Tama 映射到目标区域的同位置角色（${mappingNote}）、清空 field DNA/Cell、更新当前 Tama File；应用前会自动备份。`;
+}
+
+function applyModifierFieldMapping() {
+  const info = state.modifierInfo;
+  if (!info?.field?.supported) return;
+  const target = modifierFieldTarget(info);
+  if (!target) return;
+  const body = parseModifierCharacterValue(dom.modChar.value);
+  const eyes = parseModifierCharacterValue(dom.modEyes.value);
+  if (!body || !eyes) return;
+  const targetBody = fieldCharacterFor(info, body.id, target.fieldId);
+  if (!targetBody) {
+    dom.modField.value = String(info.field.value);
+    dom.modFieldHelp.textContent = `当前角色 ${modifierCharacterName(info, body.id)} 不在区域对应表中，无法自动映射到 ${target.name}；当前区域保持 ${info.field.name}。请先在上方选择区域角色。`;
+    void renderModifierAppearancePreview();
+    return;
+  }
+  const targetEyes = fieldCharacterFor(info, eyes.id, target.fieldId) || targetBody;
+  dom.modChar.value = modifierCharacterValue(targetBody, body.stage);
+  dom.modEyes.value = modifierCharacterValue(targetEyes, eyes.stage);
+  for (const input of dom.modCells.querySelectorAll('input[data-cell-id]')) input.value = '0';
+  const bookEntry = info.book?.entries?.find((entry) => entry.id === targetBody && entry.field === target.index);
+  if (bookEntry) {
+    const checkbox = dom.modBook.querySelector(`input[data-book-bit="${bookEntry.bit}"]`);
+    if (checkbox) checkbox.checked = true;
+  }
+  dom.modFieldHelp.textContent = modifierFieldHelp(info);
+}
+
 function clearModifierAppearancePreview() {
   state.modifierPreviewSeq++;
   state.modifierColorSeq++;
@@ -1160,6 +1227,9 @@ async function renderModifierAppearancePreview() {
       renderTama(dom.modPreviewAfter, body.id, eyes.id, color),
     ]);
     if (seq !== state.modifierPreviewSeq) return;
+    const targetField = modifierFieldTarget(info);
+    if (dom.modPreviewBeforeLabel) dom.modPreviewBeforeLabel.textContent = `修改前${info.field?.name ? ` · ${info.field.name}` : ''}`;
+    if (dom.modPreviewAfterLabel) dom.modPreviewAfterLabel.textContent = `修改后${targetField ? ` · ${targetField.name}` : ''}`;
     dom.modPreviewStatus.textContent = '预览已加载；修改角色、眼睛或颜色时右侧会即时更新。';
   } catch (_) {
     if (seq !== state.modifierPreviewSeq) return;
@@ -1221,8 +1291,11 @@ function markModifierAdvancedDirty() {
 
 function handleModifierAdvancedEdit(event) {
   if (event.target === dom.modChar) refreshModifierEyeSelect();
+  if (event.target === dom.modField) applyModifierFieldMapping();
   markModifierAdvancedDirty();
   if (event.target === dom.modChar || event.target === dom.modEyes || event.target === dom.modColor) {
+    void renderModifierAppearancePreview();
+  } else if (event.target === dom.modField) {
     void renderModifierAppearancePreview();
   }
 }
@@ -1240,6 +1313,9 @@ function renderModifierAdvancedInfo(info, busy) {
     dom.modVitamin.checked = false;
     dom.modClearPoop.checked = false;
     dom.modCells.replaceChildren();
+    dom.modField.replaceChildren();
+    dom.modField.disabled = true;
+    dom.modFieldHelp.textContent = '当前版本没有可切换的区域字段。';
     dom.modBook.replaceChildren();
     dom.modMissions.replaceChildren();
     dom.modPlanetBox.hidden = true;
@@ -1297,6 +1373,17 @@ function renderModifierAdvancedInfo(info, busy) {
   dom.btnModCareFill.disabled = careDisabled;
   dom.modLevel.value = String(pet.level ?? 0);
   dom.modLevel.disabled = busy;
+
+  if (info.field?.names?.length) {
+    dom.modField.replaceChildren(...info.field.names.map((name, index) => new Option(name, String(index))));
+    dom.modField.value = String(info.field.value);
+    dom.modField.disabled = busy || !info.field.supported || !pet.alive;
+    dom.modFieldHelp.textContent = modifierFieldHelp(info);
+  } else {
+    dom.modField.replaceChildren();
+    dom.modField.disabled = true;
+    dom.modFieldHelp.textContent = '当前版本没有可切换的区域字段。';
+  }
 
   dom.modCells.replaceChildren();
   if (info.cells && Array.isArray(info.cells.counts)) {
@@ -1478,7 +1565,8 @@ function renderModifierInfo() {
   dom.modPet.textContent =
     `${pet.alive ? '存活' : '无宠物'} · 角色 ${pet.characterId ?? '—'}${pet.characterName ? ` ${pet.characterName}` : ''} · ` +
     `眼睛 ${pet.eyeId ?? '—'}${pet.eyeName ? ` ${pet.eyeName}` : ''} · 阶段 ${pet.stage ?? '—'} · ` +
-    `等级 ${pet.level ?? '—'} · 年龄 ${pet.age ?? '—'} 天 · 饱食 ${pet.hunger ?? '—'} · 快乐 ${pet.happiness ?? '—'} · ${pet.sick ? '生病' : '健康'}`;
+    `区域 ${info.field?.name || '—'} · 等级 ${pet.level ?? '—'} · 年龄 ${pet.age ?? '—'} 天 · ` +
+    `饱食 ${pet.hunger ?? '—'} · 快乐 ${pet.happiness ?? '—'} · ${pet.sick ? '生病' : '健康'}`;
   dom.btnModAddMissing.textContent = missing.length
     ? `添加全部缺失普通道具（${missing.length}）`
     : '添加全部缺失普通道具';
@@ -1775,6 +1863,19 @@ function readModifierAdvancedForm() {
     if (dom.modClearPoop.checked) { changes.clearPoop = true; labels.push('清除便便和事件'); }
   }
 
+  let fieldChanged = false;
+  if (info.field?.supported && pet.alive) {
+    const fieldValue = Number(dom.modField.value);
+    if (!Number.isInteger(fieldValue) || fieldValue < 0 || fieldValue >= info.field.names.length) {
+      throw new Error('请选择有效的当前区域');
+    }
+    if (fieldValue !== info.field.value) {
+      fieldChanged = true;
+      changes.field = fieldValue;
+      labels.push(`当前区域 ${info.field.name} → ${info.field.names[fieldValue]}`);
+    }
+  }
+
   const level = modifierIntegerFromInput(dom.modLevel, 0, 10, '等级');
   if (level !== pet.level) { changes.level = level; labels.push(`等级 ${pet.level} → ${level}`); }
 
@@ -1790,7 +1891,8 @@ function readModifierAdvancedForm() {
     }
     if (changed) {
       changes.cells = counts;
-      labels.push('生态区域数量');
+      const allZero = counts.every(([, value]) => value === 0);
+      labels.push(fieldChanged && allZero ? 'field DNA/Cell 清空' : '生态区域数量');
     }
   }
 

@@ -33,6 +33,7 @@
     本仓库或离线缓存。离线时仍可修改存档，只是图片预览不可用。
   - 饱腹、幸福、健康/生病、维生素、清洁度、燃料、便便、失误次数、喂食/照顾计数。
   - 等级/星球等级 0–10；当前 ROM 可用的 field DNA / Cell（基因/Cell 区域）数量。
+  - 当前 Tama 的区域切换（Tropical / Glacier / Forest）：直接改写当前区域，并把当前形态/眼睛映射到目标区域的同位置角色（例：MEOWTCHI → WOLFTCHI / HORHOTCHI）、清空 field DNA/Cell、更新当前 Tama File 和解锁对应图鉴；自动备份。原版在星球等级 4、青年期前通过游戏 care 菜单 Fields 切换，成体后锁定；这里是明确绕过限定的“当前 Tama”切换，不是 Paramix 的“每区域独立存档”。
   - 图鉴（Tama File）逐项解锁/锁定、22 个任务完成/重置、年龄/喂食/照顾/失误等养成记录。
   - 写入前自动保存并创建“修改前备份”；设置页 CRC-16/ARC 重新计算；
     写入后重启模拟器让游戏重新读取。原始 ROM 文件、备份和未改动的存档页保留。
@@ -126,7 +127,8 @@ ROM 和存档在浏览器的 IndexedDB 中；清除网站数据会清除它们�
 - **无限金币（运行时锁）**：Paramix 无此功能；ParaLab 的设备菜单 POINTS NEVER DROP 是 stub 页 + RAM 标志 + 两处 4 字节分支 + 44 字节 helper 的固件 hook。只改 `+0xFD2=0xBA` 不够，本修改器不安装该设备菜单。
 - **持续自动照顾**：需要 care tick 固件 hook/stub/菜单安装器；本修改器只提供表单式状态修改和“填入满值”，不安装 hook。
 - **商店解锁/改价/买旗标**：两个项目都没有通用存档字段；Paramix 只有六区域 ROM 的 12 个菜谱 ROM 物品表修正，不是存档商店解锁。
-- **六区域切换**：原版 Tropical/Glacier 只有 Tropical/Glacier/Forest；六区域必须用 Land/Water/Sky donor ROM 合并并打补丁。
+- **六区域切换**：原版 Tropical/Glacier 只有 Tropical/Glacier/Forest；六区域必须用 Land/Water/Sky donor ROM 合并并打补丁。本修改器已支持当前 Tama 在已有三区域间切换，但不合并 ROM，也不实现 Paramix 的“每区域独立存档”。
+- **原版游戏内区域切换的精确效果**：原版只在星球等级 4、青年期前开放，成体后锁定；本修改器的成人绕过是近似实现（按同阶段同位置映射形态，清空 field DNA/Cell），不会模拟原版 1 小时后的儿童形态变化。使用前会自动备份。
 - **独立嘴巴/基因字段**：存档没有；嘴巴属于角色精灵，最接近基因的是 field DNA/Cell 列表。
 - **Past Tama（星星）创建/删除**：图像是 5 × 16 KiB ghost 记录，暂未提供 UI；图鉴、任务、年龄/喂食/照顾/失误记录已提供。
 - **Neon 的 Tama File、任务、Cell 高级编辑**：Neon 使用独立布局/位图；本项目只实现 Neon 当前星球/访问位和通用宠物/道具/金币字段。
@@ -149,13 +151,15 @@ ROM 和存档在浏览器的 IndexedDB 中；清除网站数据会清除它们�
   - HTTP 局域网地址下确认只有约 0.17×，与 JIT 禁用结论一致。
 - 修改器：Chromium 自动化测试覆盖金币/备份/离线、道具/添加缺失/补满、时间跳跃、
   高级表单、图鉴、任务、Cell、角色/外观、Tama File 更新、外观 54 字节补丁和刷新持久化。
+- 区域切换：真实 Tropical 包中 MEOWTCHI（Tropical, #4096）→ Glacier WOLFTCHI（#4118）/ Forest HORHOTCHI（#4074）；
+  设置页当前区域、当前 Tama File、图鉴对应条目标记、field DNA/Cell 清空、反向切回、自动备份和游戏重启均已验证。
 - 视觉预览：真实 Tropical 包、Chromium 中验证在线角色图、17 个真实颜色色块（16 色 + 原色）、
   修改前/后预览联动、66 个 Tama File 缩略图与颜色名称。
 - PWA/Service Worker：
   - 在 Chromium 中用 503 导航响应和真正离线模式验证回退；
   - 旧版本（v4）曾在临时隧道关闭、Cloudflare 返回 HTTP 530 时把 530 错误页
     当作导航结果，导致主屏幕 PWA 离线重开失败；
-  - v5 起改为对“网络异常或任何非成功导航响应”都回退缓存，当前版本为 v10；
+  - v5 起改为对“网络异常或任何非成功导航响应”都回退缓存，当前版本为 v11；
     此修复在 Chromium 中验证过，临时隧道对应的旧 PWA 无法自更新，需要在最终
     HTTPS 部署地址重新安装后复测。
 

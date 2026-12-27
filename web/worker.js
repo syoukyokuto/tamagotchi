@@ -262,6 +262,7 @@ function modifierInfo(includeCatalog = true) {
     characters,
     profileFields: PROFILE_FIELD_NAMES[context.family] || [],
     cells: advanced.cells,
+    field: advanced.field,
     missions: advanced.missions,
     stars: advanced.stars,
     planet: advanced.planet,

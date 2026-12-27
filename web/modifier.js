@@ -72,10 +72,10 @@ const PET_LAYOUT = {
   neon: { tama: 0x114, level: 0x88, dirt: 0x153, illnessTimers: 0x19C },
 };
 const SAVE_LAYOUT = {
-  gen1: { points: 0xB4, bag: 0x240, poop: 0x140, timers: 0x170, elapsed: 0x18A, stars: 0x1DC, active: 0xDEE000, table: 0x94214 },
-  jade: { points: 0xB4, bag: 0x244, poop: 0x144, timers: 0x174, elapsed: 0x18E, stars: 0x1E0, active: 0xDEE000, table: 0x9954C },
-  gen3: { points: 0xC0, bag: 0x270, poop: 0x150, timers: 0x188, elapsed: 0x1A2, stars: 0x20C, active: 0xDCE000, table: 0xACBB8 },
-  neon: { points: 0xC0, bag: 0x284, poop: 0x151, timers: 0x190, elapsed: 0x1AA, stars: 0x220, active: 0xE4E000, table: 0xAE954 },
+  gen1: { points: 0xB4, bag: 0x240, poop: 0x140, timers: 0x170, elapsed: 0x18A, stars: 0x1DC, active: 0xDEE000, table: 0x94214, field: 0x1B7 },
+  jade: { points: 0xB4, bag: 0x244, poop: 0x144, timers: 0x174, elapsed: 0x18E, stars: 0x1E0, active: 0xDEE000, table: 0x9954C, field: 0x1BB },
+  gen3: { points: 0xC0, bag: 0x270, poop: 0x150, timers: 0x188, elapsed: 0x1A2, stars: 0x20C, active: 0xDCE000, table: 0xACBB8, field: 0x1F3 },
+  neon: { points: 0xC0, bag: 0x284, poop: 0x151, timers: 0x190, elapsed: 0x1AA, stars: 0x220, active: 0xE4E000, table: 0xAE954, field: null },
 };
 
 export const FIELD_NAMES = {
@@ -88,6 +88,14 @@ export const PROFILE_FIELD_NAMES = {
   jade: ['Land', 'Water', 'Forest'],
   gen3: ['Tropical', 'Glacier', 'Forest'],
   neon: ['Cosmic Planet', 'New Tamagotchi Planet', 'Tamagotchi Planet'],
+};
+
+/** Game field IDs (character-record field values) in PROFILE_FIELD_NAMES order. */
+export const PROFILE_FIELD_IDS = {
+  gen1: [1, 2, 3],
+  jade: [1, 2, 4],
+  gen3: [5, 6, 4],
+  neon: [7, 8, 9],
 };
 
 export const MISSION_NAMES = [
@@ -386,12 +394,29 @@ export function analyzeAdvancedSettings(page, family) {
       cause: (word >> 1) & 7,
     };
   });
+  const names = PROFILE_FIELD_NAMES[family] || [];
+  const ids = PROFILE_FIELD_IDS[family] || [];
+  const fieldOffset = layout.field;
+  let field = null;
+  if (fieldOffset !== null && fieldOffset !== undefined && names.length) {
+    const value = page[fieldOffset];
+    const six = family === 'gen3' && page[0xF0F] === 0x5A;
+    field = {
+      supported: !six && !!(names[value] || (value < names.length)),
+      six,
+      value,
+      name: names[value] || `Field ${value}`,
+      names: names.slice(),
+      ids: ids.slice(),
+    };
+  }
   return {
     cells,
     missions,
     stars,
     planet: family === 'neon' ? page[0x207] : null,
     planets: family === 'neon' ? page[0x89] & 7 : null,
+    field,
   };
 }
 
@@ -512,6 +537,14 @@ export function patchAdvancedSettingsPage(page, family, changes, config) {
       next[origin + 1] &= ~64;
       next[origin + 2] &= ~1;
     }
+  }
+  if (changes.field !== undefined) {
+    const names = PROFILE_FIELD_NAMES[family] || [];
+    const fieldOffset = layout.field;
+    if (fieldOffset === null || fieldOffset === undefined || !names.length) throw new Error('当前版本没有当前区域字段');
+    if (family === 'gen3' && next[0xF0F] === 0x5A) throw new Error('六区域 ROM 的当前区域切换需使用区域存档功能，暂不支持直接改写');
+    const value = editorNumber(changes.field, names.length - 1);
+    next[fieldOffset] = value;
   }
   if (changes.cells) {
     const known = cellIdsFor(next, family, config);

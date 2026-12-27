@@ -349,11 +349,11 @@
           <div class="modifier-preview-pair">
             <figure class="modifier-preview-card">
               <canvas id="modPreviewBefore" width="128" height="128"></canvas>
-              <figcaption>修改前</figcaption>
+              <figcaption id="modPreviewBeforeLabel">修改前</figcaption>
             </figure>
             <figure class="modifier-preview-card">
               <canvas id="modPreviewAfter" width="128" height="128"></canvas>
-              <figcaption>修改后</figcaption>
+              <figcaption id="modPreviewAfterLabel">修改后</figcaption>
             </figure>
           </div>
           <p class="setting-help" id="modPreviewStatus">正在加载在线角色预览图…</p>
@@ -412,10 +412,14 @@
         <details class="modifier-details">
           <summary>星球等级、基因（Cell）与生态区域</summary>
           <div class="modifier-grid">
+            <label class="modifier-field" for="modField">当前区域（原版 Fields）
+              <select id="modField"></select>
+            </label>
             <label class="modifier-field" for="modLevel">等级 / 星球等级（0–10）
               <input id="modLevel" type="number" min="0" max="10" step="1" inputmode="numeric">
             </label>
           </div>
+          <p class="setting-help" id="modFieldHelp">正在读取当前区域…</p>
           <div id="modCells" class="modifier-grid"></div>
           <p class="setting-help" id="modCellsHelp">field DNA/Cell 列表决定宠物可用的区域/基因。原版 Tropical/Glacier ROM 只有 Tropical、Glacier、Forest 三个；Land、Water、Sky 六区域切换需要 ParaLab/Paramix 的六区域 ROM 合并补丁和其他来源固件。</p>
           <div id="modPlanetBox" class="modifier-planets" hidden>
