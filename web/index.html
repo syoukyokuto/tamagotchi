@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#5b4bd6">
+  <meta name="theme-color" content="#0b1720">
   <meta name="description" content="在浏览器中运行你自己的 Tamagotchi Paradise ROM。本地处理、离线可用、无需上传。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -16,6 +16,27 @@
   <title>Paradise Web · 拓麻歌子乐园模拟器</title>
 </head>
 <body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-paw" viewBox="0 0 64 64">
+      <path d="M32 35c8 0 15 5 15 12 0 6-5 9-11 9-2 0-4-.4-4-.4s-2 .4-4 .4c-6 0-11-3-11-9 0-7 7-12 15-12Z"/>
+      <ellipse cx="16" cy="26" rx="7" ry="9" transform="rotate(-18 16 26)"/>
+      <ellipse cx="48" cy="26" rx="7" ry="9" transform="rotate(18 48 26)"/>
+      <ellipse cx="25" cy="14" rx="6" ry="8"/>
+      <ellipse cx="40" cy="14" rx="6" ry="8"/>
+    </symbol>
+    <symbol id="icon-heart" viewBox="0 0 64 64">
+      <path d="M32 55S7 40 7 22C7 13 14 7 22 7c4 0 8 2 10 5 2-3 6-5 10-5 8 0 15 6 15 15 0 18-25 33-25 33Z"/>
+    </symbol>
+    <symbol id="icon-cat" viewBox="0 0 64 64">
+      <path class="cat-head" fill="#e9f53a" d="M8 24 10 4l16 9h12l16-9 2 20c3 7 3 14 0 20-4 9-13 14-24 14S12 53 8 44c-3-6-3-13 0-20Z"/>
+      <path class="cat-ear-inner" fill="#ff8a3d" d="M15 22 16 11l9 6Z"/>
+      <path class="cat-ear-inner" fill="#ff8a3d" d="M49 22 48 11l-9 6Z"/>
+      <path class="cat-face" fill="#0f1d28" d="M19 30c5-4 21-4 26 0 4 5 4 12 0 16-5 4-21 4-26 0-4-4-4-11 0-16Z"/>
+      <circle class="cat-eye" fill="#4ad6f2" cx="25" cy="36" r="2.4"/>
+      <circle class="cat-eye" fill="#4ad6f2" cx="39" cy="36" r="2.4"/>
+      <path class="cat-mouth" fill="none" stroke="#e9f53a" stroke-width="2" stroke-linecap="round" d="M29 42c2 2 4 2 6 0"/>
+    </symbol>
+  </svg>
   <div id="app" class="app" data-state="empty">
     <header class="topbar">
       <div class="brand">
@@ -23,17 +44,18 @@
           <svg viewBox="0 0 64 64" role="img">
             <defs>
               <linearGradient id="eggGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#bdf4ff"/>
-                <stop offset=".55" stop-color="#b9a6ff"/>
-                <stop offset="1" stop-color="#ff8ad8"/>
+                <stop offset="0" stop-color="#7fe8ff"/>
+                <stop offset=".55" stop-color="#2d8dad"/>
+                <stop offset="1" stop-color="#123d55"/>
               </linearGradient>
             </defs>
-            <path d="M32 5C19 5 10 25 10 40c0 11 9 19 22 19s22-8 22-19C54 25 45 5 32 5Z" fill="url(#eggGrad)"/>
-            <rect x="21" y="26" width="22" height="20" rx="5" fill="#17204b"/>
-            <rect x="25" y="30" width="14" height="12" rx="2" fill="#6de2ff" opacity=".8"/>
-            <circle cx="22" cy="51" r="2.6" fill="#fff" opacity=".85"/>
-            <circle cx="32" cy="53" r="2.6" fill="#fff" opacity=".85"/>
-            <circle cx="42" cy="51" r="2.6" fill="#fff" opacity=".85"/>
+            <path d="M8 24 10 4l16 9h12l16-9 2 20c3 7 3 14 0 20-4 9-13 14-24 14S12 53 8 44c-3-6-3-13 0-20Z" fill="url(#eggGrad)"/>
+            <path d="M15 22 16 11l9 6Z" fill="#e9f53a"/>
+            <path d="M49 22 48 11l-9 6Z" fill="#e9f53a"/>
+            <path d="M19 30c5-4 21-4 26 0 4 5 4 12 0 16-5 4-21 4-26 0-4-4-4-11 0-16Z" fill="#0b1722"/>
+            <circle cx="25" cy="36" r="2.4" fill="#4ad6f2"/>
+            <circle cx="39" cy="36" r="2.4" fill="#4ad6f2"/>
+            <path d="M29 42c2 2 4 2 6 0" fill="none" stroke="#e9f53a" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </span>
         <span class="brand-text">
@@ -60,11 +82,15 @@
     <main class="stage">
       <section class="device-column" aria-label="模拟器">
         <div class="device-shell" id="deviceShell">
+          <span class="cat-ear cat-ear-left" aria-hidden="true"></span>
+          <span class="cat-ear cat-ear-right" aria-hidden="true"></span>
           <div class="device-topline">
-            <span class="device-brand">PARADISE</span>
-            <span class="device-web">WEB</span>
+            <span class="device-brand">duoXiaoHEI</span>
+            <span class="device-cat-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-cat"/></svg></span>
             <span class="power-led" id="powerLed" aria-hidden="true"></span>
           </div>
+          <span class="shell-paw shell-paw-left" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-paw"/></svg></span>
+          <span class="shell-paw shell-paw-right" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-paw"/></svg></span>
           <div class="screen-bezel">
             <div class="screen-viewport" id="screenViewport" aria-label="游戏屏幕，双指可缩放">
               <div class="screen-zoom" id="screenZoom">
@@ -77,21 +103,19 @@
               </div>
             </div>
           </div>
-
+          <div class="shell-tagline">Meow or never</div>
           <div class="controls">
             <div class="button-row" role="group" aria-label="A B C 按键">
-              <button class="tama-btn btn-a" type="button" data-button="a" aria-label="A 键">A</button>
-              <button class="tama-btn btn-b" type="button" data-button="b" aria-label="B 键">B</button>
-              <button class="tama-btn btn-c" type="button" data-button="c" aria-label="C 键">C</button>
+              <button class="tama-btn btn-a" type="button" data-button="a" aria-label="A 键"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-paw"/></svg></span><span class="btn-letter">A</span></button>
+              <button class="tama-btn btn-b" type="button" data-button="b" aria-label="B 键"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-heart"/></svg></span><span class="btn-letter">B</span></button>
+              <button class="tama-btn btn-c" type="button" data-button="c" aria-label="C 键"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#icon-paw"/></svg></span><span class="btn-letter">C</span></button>
             </div>
             <div class="wheel-row" role="group" aria-label="旋钮">
-              <span class="wheel-label">旋钮</span>
               <div class="wheel">
                 <button class="wheel-btn wheel-left" type="button" data-wheel="left" aria-label="旋钮向左转">◀</button>
                 <button class="wheel-btn wheel-press" type="button" data-wheel="press" aria-label="旋钮按下">●</button>
                 <button class="wheel-btn wheel-right" type="button" data-wheel="right" aria-label="旋钮向右转">▶</button>
               </div>
-              <span class="wheel-hint">短按 / 长按</span>
             </div>
           </div>
           <div class="device-foot">A 选择 · B 确认 · C 取消 · 双指缩放屏幕</div>

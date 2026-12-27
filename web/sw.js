@@ -1,6 +1,6 @@
 // Offline app-shell cache.  User ROMs and saves live in IndexedDB and are never
 // fetched by this service worker or sent anywhere.
-const VERSION = 'paradise-web-v11';
+const VERSION = 'paradise-web-v12';
 const ASSETS = [
   './',
   './index.html',
