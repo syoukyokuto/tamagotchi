@@ -64,6 +64,22 @@ The H717 port and wrapper add:
   not install the Paramix device menu, its AUTO CARE care-tick hook, its
   POINTS NEVER DROP runtime patch, or its six-field/shop ROM patches.
 
+## TamaParaGenerator v2 (online character previews)
+
+- Source: <https://github.com/iceomort/tamaparageneratorv2>
+- Live site used for the preview assets:
+  <https://iceomort.github.io/tamaparageneratorv2/>
+- Version analyzed: commit `11275185c905edd9b8ce1cb6449f50434329b10f`
+- The preview feature loads character body/eyes/mouth sprites, palette index
+  maps, per-character palettes, eye/mouth offsets and colour palette data from
+  that public fan site at runtime.  Those character images are Bandai game
+  assets and are **not** distributed in this repository or cached by this
+  PWA's Service Worker.  The fan project has no separate license file in its
+  repository; its character data/field mappings are credited there to the
+  Tamagotchi Paradise wiki.  Rights to the character art remain with Bandai.
+- The preview requires network access.  Editing, game execution and backups
+  continue to work when the preview source is unavailable.
+
 ## Other references credited by TamaParadiseModifier
 
 - **tama-para-research** (`GMMan/tama-para-research`): hardware, pinout, flash
@@ -83,5 +99,6 @@ their source is not vendored here.
 ## Item names and game data
 
 Item and character names shown in the local modifier are scanned at runtime from
-the user's own ROM. They are not stored in this repository or served by the web
-app. The web app contains no game ROM, save data, firmware, or device key.
+the user's own ROM. Character preview pictures are fetched at runtime from the
+public TamaParaGenerator v2 fan site, not stored in this repository. The web app
+contains no game ROM, save data, firmware, or device key.

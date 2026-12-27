@@ -28,6 +28,9 @@
   - 宠物角色、成长阶段、眼睛、身体颜色、年龄；角色改动会同步更新角色自己的
     Tama File。外观使用 ParaLab 的可独立安装外观重建补丁（写入当前存档 Flash
     覆盖层，不改原始 ROM 文件）。
+  - 可视化预览：联网时从 TamaParaGenerator v2 加载真实角色图，实时显示“修改前 /
+    修改后”Tama、17 个实际颜色色块（16 色 + 原色）、角色/眼睛预览和 Tama File 缩略图；不把角色图片存入
+    本仓库或离线缓存。离线时仍可修改存档，只是图片预览不可用。
   - 饱腹、幸福、健康/生病、维生素、清洁度、燃料、便便、失误次数、喂食/照顾计数。
   - 等级/星球等级 0–10；当前 ROM 可用的 field DNA / Cell（基因/Cell 区域）数量。
   - 图鉴（Tama File）逐项解锁/锁定、22 个任务完成/重置、年龄/喂食/照顾/失误等养成记录。
@@ -130,6 +133,10 @@ ROM 和存档在浏览器的 IndexedDB 中；清除网站数据会清除它们�
 
 真实 Tropical H717 包、Chromium 测试覆盖：金币/备份/离线、高级表单、图鉴、任务、Cell、角色/外观、Tama File 更新、外观补丁 stock→patched、刷新持久化。不同版本家族仍请先备份后测试。
 
+## 可视化预览
+
+修改器的“宠物与外观”现在带有修改前/修改后 Tama 预览、角色/眼睛选择、17 个实际颜色色块（16 色 + 原色）和 Tama File 缩略图。角色图片从公开的 **TamaParaGenerator v2** 站点在线加载；图片属于 Bandai 的游戏素材，不随本仓库或 PWA 离线缓存分发。预览需要联网；离线时会显示提示，但存档修改、游戏运行和备份功能继续可用。
+
 ## 已验证内容
 
 - Mac Chrome 与 Mac Safari：真实 ROM 导入、日期/时间设置、原始进度继续、
@@ -142,11 +149,13 @@ ROM 和存档在浏览器的 IndexedDB 中；清除网站数据会清除它们�
   - HTTP 局域网地址下确认只有约 0.17×，与 JIT 禁用结论一致。
 - 修改器：Chromium 自动化测试覆盖金币/备份/离线、道具/添加缺失/补满、时间跳跃、
   高级表单、图鉴、任务、Cell、角色/外观、Tama File 更新、外观 54 字节补丁和刷新持久化。
+- 视觉预览：真实 Tropical 包、Chromium 中验证在线角色图、17 个真实颜色色块（16 色 + 原色）、
+  修改前/后预览联动、66 个 Tama File 缩略图与颜色名称。
 - PWA/Service Worker：
   - 在 Chromium 中用 503 导航响应和真正离线模式验证回退；
   - 旧版本（v4）曾在临时隧道关闭、Cloudflare 返回 HTTP 530 时把 530 错误页
     当作导航结果，导致主屏幕 PWA 离线重开失败；
-  - v5 起改为对“网络异常或任何非成功导航响应”都回退缓存，当前版本为 v9；
+  - v5 起改为对“网络异常或任何非成功导航响应”都回退缓存，当前版本为 v10；
     此修复在 Chromium 中验证过，临时隧道对应的旧 PWA 无法自更新，需要在最终
     HTTPS 部署地址重新安装后复测。
 
@@ -160,6 +169,8 @@ ROM 和存档在浏览器的 IndexedDB 中；清除网站数据会清除它们�
 - HTTP 局域网在 iOS 27 上会禁用 JIT（见上）；这不是可通过页面脚本绕过的限制。
 - 修改器不改变商店/价格/买旗标，不安装 Paramix/ParaLab 设备菜单固件 hook，
   不提供持续无限金币/自动照顾；它提供存档级金币/道具/宠物/状态/进度修改和外观重建补丁。
+- 角色图片预览需要联网访问 TamaParaGenerator v2；离线时图片不可用，但编辑/游戏正常。
+  TamaParaGenerator v2 的角色图片版权属 Bandai，本仓库不存储这些图片。
 - 六区域切换、Neon 高级图鉴/任务/Cell、Past Tama ghost 记录创建/删除尚未实现。
 - 本应用是 PWA，不是原生应用；iOS 主屏幕 Web App 与 Safari 存储隔离是系统行为。
 
@@ -227,6 +238,10 @@ GitHub Pages 站点不包含 `wasm/`、`vendor/` 或测试数据；仓库本身�
   Save Editor 的完整存档字段模型、Tama File/任务/Cell、角色表/文本表解析与
   54 字节外观重建补丁。`web/modifier.js`、`web/worker.js` 中新增的高级字段
   移植自 ParaLab；完整报告见 `docs/analysis/ParaLab.md`。
+- **TamaParaGenerator v2**（iceomort/tamaparageneratorv2，2026-12-22，commit
+  `11275185`）：修改器的在线角色/眼睛/颜色预览使用它公开提供的角色素材和配色数据；
+  本项目只在线加载，不分发角色图片。该项目无独立许可证文件，角色图片版权属 Bandai。
+  来源：<https://github.com/iceomort/tamaparageneratorv2>。
 - `wasm-bindgen`（MIT/Apache-2.0）、`console_error_panic_hook`（MIT）、
   `serde`（MIT/Apache-2.0）。
 

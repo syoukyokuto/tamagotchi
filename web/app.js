@@ -3,6 +3,9 @@ import {
   renameSave, requestPersistence, storageEstimate,
 } from './db.js';
 import { AudioEngine } from './audio.js';
+import {
+  COLOR_NAMES, colorEntries, renderTama, renderThumbnail,
+} from './preview.js';
 
 const CLOCK = 96_000_000;
 const SETTINGS_KEY = 'paradise-web-settings-v1';
@@ -32,6 +35,7 @@ for (const id of [
   'btnModItemApply', 'btnModFillItems', 'btnModAddMissing', 'modPet',
   'modCatalogHelp',
   'modifierAdvanced', 'modAdvancedDirtyHint', 'modAppearanceHelp',
+  'modPreviewBefore', 'modPreviewAfter', 'modPreviewStatus', 'modColorSwatches',
   'modChar', 'modEyes', 'modColor', 'modAge',
   'modHunger', 'modHappy', 'modCleanliness', 'modFuel', 'modMistakes',
   'modMeals', 'modHappyCount', 'modSick', 'modVitamin', 'modClearPoop',
@@ -65,6 +69,8 @@ const state = {
   modifierInfo: null,
   modifierBusy: false,
   modifierAdvancedDirty: false,
+  modifierPreviewSeq: 0,
+  modifierColorSeq: 0,
   modifierSeq: 0,
   modifierPending: new Map(),
   saveSeq: 0,
@@ -1100,9 +1106,9 @@ function fillModifierEyeSelect(select, characters, stage, preferredId, bodyId) {
 
 function fillModifierColorSelect(select, current) {
   select.replaceChildren();
-  select.append(new Option('默认 (31)', '31'));
+  select.append(new Option('原色（31）', '31'));
   for (let index = 0; index < 16; index++) {
-    select.add(new Option(`颜色 ${index}`, String(index)));
+    select.add(new Option(COLOR_NAMES[index], String(index)));
   }
   select.value = String(current);
   if (!select.value) select.value = '31';
@@ -1116,6 +1122,82 @@ function refreshModifierEyeSelect() {
   const oldEye = parseModifierCharacterValue(dom.modEyes.value);
   const preferred = oldEye && oldEye.stage === body.stage ? oldEye.id : body.id;
   fillModifierEyeSelect(dom.modEyes, info.characters, body.stage, preferred, body.id);
+}
+
+function clearModifierAppearancePreview() {
+  state.modifierPreviewSeq++;
+  state.modifierColorSeq++;
+  for (const canvas of [dom.modPreviewBefore, dom.modPreviewAfter]) {
+    if (!canvas) continue;
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  if (dom.modPreviewStatus) dom.modPreviewStatus.textContent = '正在加载在线角色预览图…';
+  if (dom.modColorSwatches) dom.modColorSwatches.replaceChildren();
+}
+
+async function renderModifierAppearancePreview() {
+  const info = state.modifierInfo;
+  if (!info) {
+    clearModifierAppearancePreview();
+    dom.modPreviewStatus.textContent = '没有可用的外观数据。';
+    return;
+  }
+  if (!info.pet?.alive) {
+    clearModifierAppearancePreview();
+    dom.modPreviewStatus.textContent = '当前存档没有可预览的宠物。';
+    return;
+  }
+  const seq = ++state.modifierPreviewSeq;
+  const body = parseModifierCharacterValue(dom.modChar.value);
+  const eyes = parseModifierCharacterValue(dom.modEyes.value);
+  const color = Number(dom.modColor.value);
+  if (!body || !eyes || !Number.isInteger(color)) return;
+  dom.modPreviewStatus.textContent = '正在加载在线角色预览图…';
+  try {
+    await Promise.all([
+      renderTama(dom.modPreviewBefore, info.pet.characterId, info.pet.eyeId, info.pet.color),
+      renderTama(dom.modPreviewAfter, body.id, eyes.id, color),
+    ]);
+    if (seq !== state.modifierPreviewSeq) return;
+    dom.modPreviewStatus.textContent = '预览已加载；修改角色、眼睛或颜色时右侧会即时更新。';
+  } catch (_) {
+    if (seq !== state.modifierPreviewSeq) return;
+    dom.modPreviewStatus.textContent = '在线角色预览图暂不可用（需要联网访问 TamaParaGenerator）；存档修改仍可正常使用，效果会在游戏中生效。';
+  }
+}
+
+async function renderModifierColorSwatches(info) {
+  const seq = ++state.modifierColorSeq;
+  if (!info || !dom.modColorSwatches) return;
+  let entries;
+  try {
+    entries = await colorEntries();
+  } catch (_) {
+    if (seq === state.modifierColorSeq) dom.modColorSwatches.replaceChildren();
+    return;
+  }
+  if (seq !== state.modifierColorSeq) return;
+  const enabled = !state.modifierBusy && !!info.appearance?.supported && !!info.pet?.alive;
+  dom.modColorSwatches.replaceChildren();
+  for (const entry of entries) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'modifier-color-swatch';
+    button.dataset.color = String(entry.value);
+    button.style.background = entry.style;
+    button.title = entry.name;
+    button.setAttribute('aria-label', entry.name);
+    button.classList.toggle('selected', String(entry.value) === dom.modColor.value);
+    button.disabled = !enabled;
+    button.addEventListener('click', () => {
+      dom.modColor.value = String(entry.value);
+      for (const child of dom.modColorSwatches.children) child.classList.toggle('selected', child === button);
+      markModifierAdvancedDirty();
+      void renderModifierAppearancePreview();
+    });
+    dom.modColorSwatches.append(button);
+  }
 }
 
 function syncModifierDraftUI() {
@@ -1140,6 +1222,9 @@ function markModifierAdvancedDirty() {
 function handleModifierAdvancedEdit(event) {
   if (event.target === dom.modChar) refreshModifierEyeSelect();
   markModifierAdvancedDirty();
+  if (event.target === dom.modChar || event.target === dom.modEyes || event.target === dom.modColor) {
+    void renderModifierAppearancePreview();
+  }
 }
 
 function renderModifierAdvancedInfo(info, busy) {
@@ -1158,6 +1243,8 @@ function renderModifierAdvancedInfo(info, busy) {
     dom.modBook.replaceChildren();
     dom.modMissions.replaceChildren();
     dom.modPlanetBox.hidden = true;
+    clearModifierAppearancePreview();
+    dom.modPreviewStatus.textContent = '没有可用的外观数据。';
     dom.modAppearanceHelp.textContent = '没有可用的外观数据。';
     dom.modCellsHelp.textContent = '没有可用的生态区域数据。';
     dom.modBookHelp.textContent = '没有可用的图鉴数据。';
@@ -1279,9 +1366,14 @@ function renderModifierAdvancedInfo(info, busy) {
         input.dataset.bookBit = String(entry.bit);
         input.checked = !!entry.unlocked;
         input.disabled = busy;
+        const thumb = document.createElement('canvas');
+        thumb.className = 'modifier-book-thumb';
+        thumb.width = 32;
+        thumb.height = 32;
         const text = document.createElement('span');
         text.textContent = `${entry.name} #${entry.id}`;
-        label.append(input, text);
+        label.append(input, thumb, text);
+        renderThumbnail(thumb, entry.id).catch(() => {});
         grid.append(label);
       }
       group.append(heading, grid);
@@ -1320,6 +1412,8 @@ function renderModifierAdvancedInfo(info, busy) {
     dom.btnModMissionsAll.disabled = true;
     dom.btnModMissionsReset.disabled = true;
   }
+  void renderModifierColorSwatches(info);
+  void renderModifierAppearancePreview();
   dom.btnModAdvancedApply.disabled = busy;
   syncModifierDraftUI();
 }

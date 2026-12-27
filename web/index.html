@@ -281,6 +281,7 @@
       <section class="settings-section about-section">
         <h3>关于</h3>
         <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC、角色/道具目录扫描、Tama File/任务模型和外观重建补丁参考 TamaParadiseModifier、<a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a> 与 <a href="https://github.com/mameise/Paramix-Studio" target="_blank" rel="noopener">Paramix Studio</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
+        <p class="setting-help">角色外观预览图在联网时从 <a href="https://iceomort.github.io/tamaparageneratorv2/" target="_blank" rel="noopener">TamaParaGenerator v2</a> 加载（游戏图片版权属 Bandai），不存储在本仓库或离线缓存。</p>
         <p class="setting-help"><a href="./MODIFIER.md" target="_blank" rel="noopener">修改器实现与限制</a> · <a href="./analysis/Paramix-Studio.md" target="_blank" rel="noopener">Paramix 分析</a> · <a href="./analysis/ParaLab.md" target="_blank" rel="noopener">ParaLab 分析</a> · <a href="https://github.com/syoukyokuto/tamagotchi" target="_blank" rel="noopener">源代码仓库</a> · <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
       </section>
     </div>
@@ -345,6 +346,18 @@
         <div class="modifier-pet" id="modPet">—</div>
         <details class="modifier-details" open>
           <summary>宠物与外观</summary>
+          <div class="modifier-preview-pair">
+            <figure class="modifier-preview-card">
+              <canvas id="modPreviewBefore" width="128" height="128"></canvas>
+              <figcaption>修改前</figcaption>
+            </figure>
+            <figure class="modifier-preview-card">
+              <canvas id="modPreviewAfter" width="128" height="128"></canvas>
+              <figcaption>修改后</figcaption>
+            </figure>
+          </div>
+          <p class="setting-help" id="modPreviewStatus">正在加载在线角色预览图…</p>
+          <p class="setting-help">角色预览图由 <a href="https://iceomort.github.io/tamaparageneratorv2/" target="_blank" rel="noopener">TamaParaGenerator v2</a> 在线提供；游戏素材版权属 Bandai，不随本应用缓存。</p>
           <div class="modifier-grid">
             <label class="modifier-field" for="modChar">角色（含阶段）
               <select id="modChar"></select>
@@ -359,6 +372,7 @@
               <input id="modAge" type="number" min="0" max="999" step="1" inputmode="numeric">
             </label>
           </div>
+          <div id="modColorSwatches" class="modifier-color-swatches" role="group" aria-label="身体颜色"></div>
           <p class="setting-help" id="modAppearanceHelp">外观修改会安装 ParaLab 的 54 字节外观重建补丁到当前存档的模拟器 Flash；不会修改原始 ROM 文件。首次应用前会创建备份。</p>
           <p class="setting-help">嘴巴属于角色精灵本身，存档没有独立的嘴巴字段；外观由角色、眼睛、颜色、阶段和年龄修改。最接近“基因”的字段是下方“星球等级、基因（Cell）与生态区域”中的 field DNA/Cell 列表。修改角色会同步更新角色自己的 Tama File。</p>
         </details>
