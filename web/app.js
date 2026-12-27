@@ -716,6 +716,7 @@ async function startWorker(romRecord, saveRecord) {
     }, saveBuffer ? [packageBuffer, saveBuffer] : [packageBuffer]);
     await ready;
     afterMachineReady();
+    showOfflineTimeNotice(saveRecord);
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
     state.lastError = message;
@@ -745,6 +746,13 @@ function afterMachineReady() {
   showWakeHint();
 }
 
+function showOfflineTimeNotice(saveRecord) {
+  if (!saveRecord || !saveRecord.data || !saveRecord.savedAt) return;
+  const elapsed = Math.max(0, Math.floor((Date.now() - saveRecord.savedAt) / 1000));
+  if (elapsed < 5) return;
+  showToast(`离线期间已推进 ${formatDuration(elapsed)}`, 5200);
+}
+
 async function loadIntoWorker(saveRecord) {
   if (!state.worker) throw new Error('模拟器尚未启动');
   releaseAllInputs();
@@ -771,6 +779,7 @@ async function loadIntoWorker(saveRecord) {
     if (wasPaused) state.worker.postMessage({ type: 'pause' });
     afterMachineReady();
     if (wasPaused) syncAudioState();
+    showOfflineTimeNotice(saveRecord);
   } catch (error) {
     state.ready = false;
     setBusy(false);

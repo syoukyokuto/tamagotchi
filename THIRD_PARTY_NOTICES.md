@@ -5,6 +5,7 @@ or sponsored by Bandai or its affiliates. Tamagotchi is a trademark of Bandai.
 No game ROM, firmware image, save file or device key is included in this
 repository or in the deployed site.
 
+The project source repository is <https://github.com/syoukyokuto/tamagotchi>.
 The combined project is distributed under **GNU GPL v3.0 (only)**; see
 `LICENSE`. Code originating from GPL-3.0-or-later projects is used under the
 GPL-3.0 terms offered by those projects. The corresponding source for the
