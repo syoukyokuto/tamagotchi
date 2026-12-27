@@ -44,15 +44,28 @@ The H717 port and wrapper add:
 ## ParaLab
 
 - Source: <https://github.com/x43x61x69/ParaLab>
+- Version: 0.3.37, commit `e1b3e447f8885df759acb65d354033b1351e89b8`
 - License: GPL-3.0-or-later
-- Used for: save-page layout knowledge, the settings-page CRC and item-catalog
-  scanning algorithms that TamaParadiseModifier adapted and this project ported
-  to JavaScript.
+- Used for: the save-page layout knowledge, settings-page CRC and item-catalog
+  scanning that TamaParadiseModifier adapted; and, from the latest Save Editor,
+  the Tama File/mission/Cell field model, the ROM character/text table parsing,
+  the Tama-own-file appearance updates and the standalone 54-byte appearance
+  rebuild patch. The new advanced save-editor code in `web/modifier.js` and
+  `web/worker.js` is a JavaScript port of those verified layouts.
+
+## Paramix Studio
+
+- Source: <https://github.com/mameise/Paramix-Studio>
+- Version: 1.7.8, commit `8f7c6a61a9eedf2d5f9b7ceba197385dd153255f`
+- License: GPL-3.0-or-later
+- Used for: save-page character/Tama File page scanning (the TAMA_ANY pass),
+  and as the source of the device-menu analysis. The web modifier ports only
+  the verified save fields and the standalone appearance rebuild patch; it does
+  not install the Paramix device menu, its AUTO CARE care-tick hook, its
+  POINTS NEVER DROP runtime patch, or its six-field/shop ROM patches.
 
 ## Other references credited by TamaParadiseModifier
 
-- **Paramix Studio** (`mameise/Paramix-Studio`, maintained by `x43x61x69`):
-  original UART device and save research.
 - **tama-para-research** (`GMMan/tama-para-research`): hardware, pinout, flash
   layout and protocol documentation used as a reference; no code was copied.
 - **YMS PARTS CP2102 module documentation**: voltage confirmation reference for
@@ -69,6 +82,6 @@ their source is not vendored here.
 
 ## Item names and game data
 
-Item names shown in the local modifier are scanned at runtime from the user's
-own ROM. They are not stored in this repository or served by the web app. The
-web app contains no game ROM, save data, firmware, or device key.
+Item and character names shown in the local modifier are scanned at runtime from
+the user's own ROM. They are not stored in this repository or served by the web
+app. The web app contains no game ROM, save data, firmware, or device key.

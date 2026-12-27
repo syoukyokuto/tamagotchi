@@ -3,10 +3,14 @@
 
 import init, { Paradise } from './pkg/paradise_wasm.js';
 import {
-  PAGE, SET_A, SET_B, NEON_SETTINGS, MAX_TAMAPOINTS,
+  PAGE, SET_A, SET_B, NEON_SETTINGS, REGION_END, MAX_TAMAPOINTS,
   editionIdFromPages, editionInfo, findSettingsPage, analyzeSettings,
   patchPointsPage, patchItemCountPage, patchAllItemCountsPage,
   addMissingItemsPage, settingsWrites, settingsOk, scanItemCatalog,
+  analyzeAdvancedSettings, patchAdvancedSettingsPage, scanCharacterCatalog,
+  buildBookRoster, patchAppearanceSettingsPage, appearancePatchInfo,
+  installAppearancePatch, APPEARANCE_PENDING, activeTamaPage,
+  PROFILE_FIELD_NAMES, u16, u32,
 } from './modifier.js';
 
 const CLOCK = 96_000_000;
@@ -29,6 +33,7 @@ let loopGeneration = 0;
 let immediatePending = false;
 let statsHistory = [];
 let catalogCache = null;
+let characterCache = null;
 const channel = new MessageChannel();
 channel.port1.onmessage = (event) => {
   if (event.data !== loopGeneration || !immediatePending) return;
@@ -208,19 +213,41 @@ function readSaveContext() {
   };
 }
 
-function getItemCatalog(edition, family) {
+function readFullFlash() {
+  if (!machine) throw new Error('模拟器尚未启动');
+  const flash = machine.read_flash(0, 0x1000000);
+  if (!flash || flash.length !== 0x1000000) throw new Error('无法读取完整 ROM 镜像');
+  return flash;
+}
+
+function getItemCatalog(edition, family, flash = null) {
   if (family === 'neon') return [];
   if (catalogCache && catalogCache.edition === edition) return catalogCache.items;
-  const flash = machine.read_flash(0, 0x1000000);
-  if (!flash || flash.length !== 0x1000000) return [];
-  const items = scanItemCatalog(flash, edition);
+  const image = flash || readFullFlash();
+  const items = scanItemCatalog(image, edition);
   if (items.length) catalogCache = { edition, items };
   return items;
 }
 
+function getCharacterCatalog(edition, flash = null) {
+  if (characterCache && characterCache.edition === edition) return characterCache.characters;
+  const image = flash || readFullFlash();
+  const characters = scanCharacterCatalog(image, edition);
+  if (characters.length) characterCache = { edition, characters };
+  return characters;
+}
 function modifierInfo(includeCatalog = true) {
   const context = readSaveContext();
-  const catalog = includeCatalog ? getItemCatalog(context.edition, context.family) : [];
+  const image = readFullFlash();
+  const catalog = includeCatalog ? getItemCatalog(context.edition, context.family, image) : [];
+  const characters = getCharacterCatalog(context.edition, image);
+  const characterById = new Map(characters.map((entry) => [entry.id, entry]));
+  const pet = context.analysis.pet;
+  const advanced = analyzeAdvancedSettings(context.settings.page, context.family);
+  const book = buildBookRoster(characters, context.family, context.settings.page);
+  const appearance = appearancePatchInfo(image, context.family);
+  const characterName = characterById.get(pet.characterId)?.name || '';
+  const eyeName = characterById.get(pet.eyeId)?.name || '';
   return {
     ok: true,
     edition: context.edition,
@@ -231,7 +258,17 @@ function modifierInfo(includeCatalog = true) {
     settingsGeneration: context.settings.generation,
     points: context.analysis.points,
     items: context.analysis.items,
-    pet: context.analysis.pet,
+    pet: { ...pet, characterName, eyeName },
+    characters,
+    profileFields: PROFILE_FIELD_NAMES[context.family] || [],
+    cells: advanced.cells,
+    missions: advanced.missions,
+    stars: advanced.stars,
+    planet: advanced.planet,
+    planets: advanced.planets,
+    book,
+    appearance,
+    sixField: context.family === 'gen3' && context.settings.page[0xF0F] === 0x5A,
     rtcSeconds: machine.rtc(),
     catalog,
   };
@@ -332,6 +369,149 @@ function applyModifier(action, params) {
   return { ...modifierInfo(true), applied: label };
 }
 
+/**
+ * Update the Tama-own-file records when the character changes.  This mirrors
+ * Paramix Studio 1.7.8's TAMA_ANY pass over the save region.  Pages whose
+ * character header still points at the old Tama are copied and updated; the
+ * original ROM image and unrelated progress are left untouched.
+ */
+function updateTamaOwnFilePages(image, idPage, family, oldId, newId, extraPages) {
+  if (!oldId || oldId === newId) return 0;
+  const excluded = new Set(family === 'neon' ? NEON_SETTINGS : [SET_A, SET_B]);
+  const start = idPage + PAGE;
+  let found = 0;
+  for (let address = start; address < REGION_END; address += PAGE) {
+    if (excluded.has(address)) continue;
+    const data = image.subarray(address, address + PAGE);
+    if (data.length !== PAGE) continue;
+    if (u32(data, 8) === 0 || u32(data, 8) > 255 || (u16(data, 14) !== oldId && u16(data, 12) !== oldId)) continue;
+    const next = new Uint8Array(data);
+    let changed = false;
+    if (u16(next, 14) === oldId) {
+      next[14] = newId & 0xFF;
+      next[15] = newId >> 8;
+      changed = true;
+    }
+    if (u16(next, 12) === oldId) {
+      next[12] = newId & 0xFF;
+      next[13] = newId >> 8;
+      changed = true;
+    }
+    if (u16(next, 0x10A) === oldId) {
+      next[0x10A] = newId & 0xFF;
+      next[0x10B] = newId >> 8;
+      changed = true;
+    }
+    if (changed) {
+      extraPages.set(address, next);
+      found++;
+    }
+  }
+  return found;
+}
+
+function applyAdvanced(changes = {}, appearance = null) {
+  if (!machine) throw new Error('模拟器尚未启动');
+  const context = readSaveContext();
+  const image = readFullFlash();
+  const beforePet = context.analysis.pet;
+  const characters = getCharacterCatalog(context.edition, image);
+  const extraPages = new Map();
+  let page = context.settings.page;
+  let appearanceChanged = false;
+  let bodyChanged = false;
+
+  if (appearance) {
+    const status = appearancePatchInfo(image, context.family);
+    if (!status.supported || status.status === 'unknown') {
+      throw new Error(status.reason || '当前 ROM 的外观重建代码与原版不符，未安装外观补丁');
+    }
+    if (status.status === 'stock') {
+      const codePage = machine.read_flash(status.page, PAGE);
+      if (!codePage || codePage.length !== PAGE) throw new Error('无法读取外观重建代码页');
+      const patched = installAppearancePatch(codePage, context.family);
+      extraPages.set(status.page, patched);
+    }
+    page = patchAppearanceSettingsPage(page, context.family, appearance, characters);
+    appearanceChanged = true;
+    bodyChanged = appearance.body !== beforePet.characterId;
+  }
+
+  const normalized = {};
+  for (const [key, value] of Object.entries(changes || {})) {
+    if (value !== undefined) normalized[key] = value;
+  }
+  if (Array.isArray(normalized.book) && normalized.book.length) {
+    const roster = buildBookRoster(characters, context.family, context.settings.page);
+    if (!roster.supported) throw new Error('当前版本的图鉴结构暂不支持修改');
+    const known = new Map(roster.entries.map((entry) => [entry.bit, entry]));
+    const list = [];
+    const viewed = Array.isArray(normalized.bookViewed) ? normalized.bookViewed.slice() : [];
+    for (const entry of normalized.book) {
+      if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[1] !== 'boolean') {
+        throw new Error('图鉴修改格式错误');
+      }
+      const knownEntry = known.get(entry[0]);
+      if (!knownEntry) throw new Error('未知的图鉴条目');
+      list.push([entry[0], entry[1]]);
+      if (!entry[1]) viewed.push([knownEntry.viewed, false]);
+    }
+    normalized.book = list;
+    normalized.bookViewed = viewed;
+  }
+  if (Array.isArray(normalized.bookViewed) && normalized.bookViewed.length) {
+    const roster = buildBookRoster(characters, context.family, context.settings.page);
+    if (!roster.supported) throw new Error('当前版本的图鉴结构暂不支持修改');
+    const viewedBits = new Set(roster.entries.map((entry) => entry.viewed));
+    for (const entry of normalized.bookViewed) {
+      if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[1] !== 'boolean') {
+        throw new Error('图鉴浏览状态格式错误');
+      }
+      if (!viewedBits.has(entry[0])) throw new Error('未知的图鉴浏览条目');
+    }
+  }
+  if (Object.keys(normalized).length) {
+    page = patchAdvancedSettingsPage(page, context.family, normalized);
+  }
+
+  if (appearance) {
+    if (bodyChanged) {
+      const found = updateTamaOwnFilePages(image, context.info.idPage, context.family,
+        beforePet.characterId, appearance.body, extraPages);
+      if (!found) throw new Error('没有找到旧宠物自己的 Tama File，未修改角色');
+    }
+    const activeAddress = activeTamaPage(context.family);
+    if (!activeAddress) throw new Error('当前版本没有可用的 Tama File 页');
+    const active = extraPages.get(activeAddress) || machine.read_flash(activeAddress, PAGE);
+    if (!active || active.length !== PAGE) throw new Error('无法读取当前 Tama File 页');
+    const record = new Uint8Array(active);
+    new DataView(record.buffer, record.byteOffset, record.byteLength)
+      .setUint32(0x10C, APPEARANCE_PENDING, true);
+    extraPages.set(activeAddress, record);
+  }
+
+  const settingsChanged = page.some((byte, index) => byte !== context.settings.page[index]);
+  if (!settingsChanged && !extraPages.size) {
+    return { ...modifierInfo(true), applied: null, unchanged: true };
+  }
+  if (!settingsOk(page)) throw new Error('修改后的设置页 CRC 无效');
+
+  for (const [address, data] of extraPages) {
+    if (!machine.write_flash(address, data)) {
+      throw new Error('Flash 写入失败；请从“修改前备份”存档恢复');
+    }
+  }
+  for (const write of settingsWrites(page, context.family, context.settings.address)) {
+    if (!settingsOk(write.data)) throw new Error('生成的设置页 CRC 无效');
+    if (!machine.write_flash(write.address, write.data)) {
+      throw new Error('Flash 写入失败；请从“修改前备份”存档恢复');
+    }
+  }
+  if (!readSaveContext()) throw new Error('写入后无法重新读取设置页');
+  rebootMachine(0);
+  return { ...modifierInfo(true), applied: appearanceChanged ? '宠物外观与状态' : '高级存档修改' };
+}
+
 self.onmessage = async (event) => {
   const msg = event.data || {};
   try {
@@ -341,6 +521,7 @@ self.onmessage = async (event) => {
         if (!msg.package) throw new Error('缺少 ROM 数据');
         packageBytes = new Uint8Array(msg.package);
         catalogCache = null;
+        characterCache = null;
         speed = Number(msg.speed) || 1;
         paused = false;
         active = true;
@@ -420,6 +601,15 @@ self.onmessage = async (event) => {
         }
         break;
       }
+      case 'modifier-apply-advanced': {
+        const id = msg.id;
+        try {
+          post({ type: 'modifier', id, ok: true, info: applyAdvanced(msg.changes || {}, msg.appearance || null) });
+        } catch (error) {
+          post({ type: 'modifier', id, ok: false, error: error && error.message ? error.message : String(error) });
+        }
+        break;
+      }
       case 'shutdown': {
         active = false;
         loopGeneration++;
@@ -429,6 +619,7 @@ self.onmessage = async (event) => {
         destroyMachine();
         packageBytes = null;
         catalogCache = null;
+        characterCache = null;
         break;
       }
       default:

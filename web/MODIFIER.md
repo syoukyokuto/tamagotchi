@@ -1,0 +1,81 @@
+# 修改器：实现范围、分析结论与限制
+
+本文件记录 Paradise Web 本地修改器在分析最新 **Paramix Studio** 与 **ParaLab** 后实现的功能、仍不能安全实现的功能，以及对应的真实存档/ROM 边界。完整技术报告见：
+
+- [Paramix Studio 分析](analysis/Paramix-Studio.md)
+- [ParaLab 分析](analysis/ParaLab.md)
+
+分析基线（2026-12）：
+
+- Paramix Studio `main` commit `8f7c6a61a9eedf2d5f9b7ceba197385dd153255f`，VERSION `1.7.8`。
+- ParaLab `main` commit `e1b3e447f8885df759acb65d354033b1351e89b8`，VERSION `0.3.37`。
+- 两者都是 GPL-3.0-or-later 项目；本项目使用它们的存档模型/字节布局/补丁时按 GPL-3.0 条款署名并保留来源。
+
+## 结论摘要
+
+最新两个项目都不是“纯存档修改器”：
+
+- Paramix Studio 的浏览器 **Save** 页只支持等级、角色/阶段和 care 三项；金币、道具、多存档槽、LOOK、目标进度等主要由其**设备菜单固件**提供。
+- Paramix 的 LOOK、AUTO CARE、商店菜谱和六区域需要 ROM 级补丁；商店没有通用的存档买旗标/价格字段；六区域必须合并 Land/Water/Sky 等 ROM。
+- ParaLab 的 Save Editor 是完整得多的存档编辑器，包含 Tama File、22 个任务、Character/Cell、外观补丁、Past Tama（Stars）等；但无限 Tamapoints、持续 AUTO CARE 仍是设备菜单 hook，不是 Save 字段。ParaLab 也没有通用商店解锁或存档买旗标。
+- ParaLab 的 **外观重建补丁** 是一个可独立安装的 54 字节固件补丁（不依赖设备菜单），本项目已移植。它在当前存档的模拟器 Flash 覆盖层中生效，不会写回原始 ROM 文件。
+- Past Tama（星星记录）的年龄/死因在设置页，但图像是 `0xE32000`/`0xEB2000` 的 5 × 16 KiB ghost 记录；本项目暂未提供创建/删除这些 16 KiB 记录的功能。
+- 本项目的多存档、自动保存、修改前备份由 PWA 自己实现，不依赖 Paramix/ParaLab 的设备菜单槽位。
+
+## 功能矩阵
+
+| 用户要求 | 本项目状态 | 说明 / 边界 |
+| --- | --- | --- |
+| 自定义金币、一键最大金币 | **已实现** | 0–99,999，u32 LE；gen1/jade `0xB4`，gen3/Neon `0xC0`；写入前自动重算设置页 CRC。 |
+| 无限金币 | **未实现为运行时锁** | Paramix 没有；ParaLab 的 POINTS NEVER DROP 是设备菜单固件 helper（stub 页、RAM 标志、两处 4 字节分支 + 44 字节 helper）。只改 `+0xFD2=0xBA` 无效。本修改器不安装设备菜单，也不偷偷改游戏代码。 |
+| 全部道具、数量修改 | **已实现** | 已有道具数量 0–15、全部补满、从用户 ROM 扫描目录后添加全部缺失普通道具；固定道具跳过。 |
+| 商店解锁 / 改价 / 买旗标 | **未实现** | 两个项目都没有存档字段；Paramix 只有六区域 ROM 的 12 个菜谱 ROM 物品表修正（for-sale/等级），不是通用商店解锁。ParaLab 的 Lab Item 买价/卖价属于独立 16 KiB ARC 定义，不是游戏存档。本修改器不猜测写入。 |
+| 宠物角色 | **已实现** | 角色 ID + 阶段；修改时同步更新宠物自己的 Tama File 记录；外观重建补丁使角色重绘生效。 |
+| 颜色 / 眼睛 / 嘴巴 / 年龄 | **部分已实现** | 颜色（0–15 或默认 31）、眼睛（同阶段角色）、年龄 0–999 已实现，需安装 ParaLab 外观重建补丁。嘴巴属于角色精灵，没有独立存档字段。 |
+| 基因 | **部分/最接近的字段** | 没有独立的 gene 字段。最接近的是 `pet+0x21` 的 field DNA / Cell 列表（数量与区域 ID，最多 11 个）；本项目在“星球等级、基因（Cell）与生态区域”中提供修改。原版 Tropical/Glacier 只有 3 个区域；六区域需要六区域 ROM 补丁。 |
+| 饱腹、幸福、健康 | **已实现** | 饱腹 0–6、幸福 0–20、生病/治愈、维生素、清洁度 0–3、燃料 0–60、便便清除、失误次数、喂食/照顾计数；按 ParaLab/ParaMix 的计时器/事件清理规则写入。 |
+| 自动照顾、自动恢复 | **仅手动一键恢复** | 持续 AUTO CARE 是 care tick 固件 hook，需要 stub/菜单安装器，两个项目都没有“只改存档”的路径；ParaLab 的 Save Editor 只提供一次性 full care。本项目提供“填入满饱腹/幸福/健康”和状态修改，不安装该 hook。 |
+| 星球等级 | **已实现** | 等级 0–10；非 Neon 提高时同时保留“已庆祝”高半字节；Neon 使用同一低半字节规则。 |
+| 六大生态区域切换 | **不支持** | 原版 Tropical/Glacier 只有 Tropical/Glacier/Forest 三个区域；六区域必须由 Paramix/ParaLab 的 six.js 用 Land/Water/Sky donor ROM 合并并打补丁。本项目可以修改当前 ROM 已有的 3 个 field DNA/Cell；若检测到六区域标记则显示 6 个，但不负责合并 ROM。 |
+| 图鉴（Tama File） | **已实现当前 ROM 的三标准区域** | gen3 三区域、gen1 三区域、Jade 三区域；读取用户 ROM 角色表，逐个解锁/锁定；锁定会清除 viewed。六区域/导入 Neon 的额外 Tama File 需要设备菜单 stub 的 book helper，暂不支持。Neon 基础图鉴布局未实现。 |
+| 任务 | **已实现 gen1/jade/gen3** | 22 个任务，计数器/完成标记同时调整；完成/重置/全部。Neon 使用独立 0xF8/0xFC/0x100 位图结构，暂不支持。 |
+| 养成记录 | **部分已实现** | 年龄、喂食次数、照顾次数、失误次数可改。Past Tama（星星）的年龄/死因在设置页可读，但图像 16 KiB ghost 记录与槽位压缩/游标维护未实现，暂未提供 UI。 |
+| 多存档 | **已实现** | PWA 自己的 IndexedDB 多槽位、复制、导出/导入、从原始 ROM 新建、重命名、删除；不是 Paramix 的 FSLT 设备菜单槽位。 |
+| 保留原始进度 | **已实现** | 每次应用前自动保存并创建“修改前备份”；只写指定页/字段；CRC 校验；原始 ROM 记录不修改；外观/代码补丁写在当前存档的 H717SAV1 Flash 覆盖层中。 |
+
+## 已实现字段来源
+
+主要实现位于 `web/modifier.js` 和 `web/worker.js`：
+
+- 设置页识别、主/备双写与 Neon 五页代次环、CRC-16/ARC：TamaParadiseModifier / ParaLab 的模型。
+- 金币、道具 4-bit 数量、道具目录扫描：现有 TamaParadiseModifier 移植，并参考 ParaLab。
+- 宠物：`pet+4` body、`+6` eyes、`+0xC` age、`+0x10` sick、`+0x14` vitamin/清洁位、`+0x18` stage bits、`+0x19` color、`+0x1B` fuel、`+0x1C` hunger、`+0x1D` happy、`+0x1E` mistakes、`+0x21` field DNA/Cells、`+0x3A/+0x3B` meals/care counts。
+- 图鉴：gen3 `0x94 + 4×field`、gen1/Jade `0x88 + 4×field`；viewed 位在 +16 字节。角色/名称从用户 ROM 的 ARC 文件、30 字节角色表和文本表运行时解析，无内置游戏数据。
+- 任务：`MISSION_OFFSETS`（gen3 整体 +12）、完成位偏移、目标值，按 ParaLab `editParadiseMission` 移植。
+- 外观：ParaLab 的 54 字节 rebuild patch；gen3 在 ROM `0x48A50`；当前写入模拟器 Flash 覆盖层，不写原始 ROM 文件。外观字段仍来自设置页。
+- 角色自己的 Tama File 更新：参考 Paramix Studio 的 `TAMA_ANY` 页扫描（活动记录及自身文件头）。
+
+## 一致性/安全规则
+
+- 写入使用 `settingsWrites`：非 Neon 同时写 `0xEFE000` 和 `0xEFF000`；Neon 写五页环的下一页并增加 generation。
+- 金币/时间/道具快捷操作仍比较完整 pet 对象，若意外改变宠物/进度字段则拒绝写。
+- 高级修改只改用户明确提交的字段；图鉴 bit 必须属于当前 ROM 角色表；任务、Cell、角色/眼睛均验证范围/阶段。
+- 修改前的“修改前备份”包含代码覆盖页；从它恢复可回退外观补丁和角色/Tama File 更新。
+- 外观补丁和 Tama File 记录属于当前存档快照的一部分；在别的存档/“从原始 ROM 进度新建”中不会自动出现，首次改外观时会再安装。
+
+## 未实现/需设备菜单或额外 ROM 的功能
+
+- 持续无限 Tamapoints（POINTS NEVER DROP）：ParaLab 设备菜单固件 hook；要求 stub 页、RAM 标志和 POINTS 菜单安装器。只设置 `0xFD2=0xBA` 不够。
+- AUTO CARE：care tick 固件 hook；要求 stub 页和菜单安装器。
+- 商店通用解锁/改价/买旗标：无存档字段。
+- 六区域切换：需六区域 ROM 合并（Land/Water/Sky donor）和固件补丁；原版 Tropical/Glacier 只有 3 区域。
+- 嘴巴/独立 gene 字段：无；最接近的是角色精灵与 field DNA/Cell 列表。
+- Past Tama 创建/删除：需维护 5 × 16 KiB ghost 记录与游标；暂未实现 UI。
+- Neon 的 Tama File、任务、Cell 高级修改：Neon 使用独立布局/位图；本项目仅实现 Neon 的当前星球/访问位，其余高级项暂不支持。
+- 安装 Paramix/ParaLab 设备菜单本身不属于本 PWA 修改器的范围；本项目不会悄悄写入菜单固件。
+
+## 测试覆盖
+
+- 真实 Tropical H717 包、Chromium：金币/备份/离线、高级表单、图鉴 bit、任务、Cell、角色/外观、Tama File 更新、外观 54 字节补丁、刷新后持久化、离线重载均已验证。
+- 外观补丁在真实 ROM 上从 `stock` 安装为 `patched`，设置页/活动 Tama 记录/Tama File 更新写入 4 个 H717SAV1 页，刷新后仍为 patched。
+- 实体 iPhone 的最终功能回归需在部署后进行；不要在未备份的设备存档上首次尝试未验证版本。

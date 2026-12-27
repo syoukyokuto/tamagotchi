@@ -280,8 +280,8 @@
       </section>
       <section class="settings-section about-section">
         <h3>关于</h3>
-        <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC 与道具目录扫描参考 TamaParadiseModifier 和 <a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
-        <p class="setting-help"><a href="https://github.com/syoukyokuto/tamagotchi" target="_blank" rel="noopener">源代码仓库</a> · <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
+        <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC、角色/道具目录扫描、Tama File/任务模型和外观重建补丁参考 TamaParadiseModifier、<a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a> 与 <a href="https://github.com/mameise/Paramix-Studio" target="_blank" rel="noopener">Paramix Studio</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
+        <p class="setting-help"><a href="./MODIFIER.md" target="_blank" rel="noopener">修改器实现与限制</a> · <a href="./analysis/Paramix-Studio.md" target="_blank" rel="noopener">Paramix 分析</a> · <a href="./analysis/ParaLab.md" target="_blank" rel="noopener">ParaLab 分析</a> · <a href="https://github.com/syoukyokuto/tamagotchi" target="_blank" rel="noopener">源代码仓库</a> · <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
       </section>
     </div>
   </dialog>
@@ -336,10 +336,109 @@
         </div>
         <p class="setting-help" id="modCatalogHelp">道具名称从你自己的 ROM 扫描得到，不随网站发布；添加缺失道具会跳过游戏的固定道具。</p>
       </section>
-      <section class="settings-section">
-        <h3>宠物（只读）</h3>
+      <section class="settings-section modifier-advanced" id="modifierAdvanced">
+        <div class="modifier-advanced-title">
+          <h3>宠物、状态与进度（高级）</h3>
+          <p class="setting-help">这些字段来自 ParaLab 的已验证存档布局，修改前会自动保存并创建“修改前备份”。金币/道具/时间快捷操作在高级表单有未应用修改时暂时禁用。</p>
+          <p id="modAdvancedDirtyHint" class="modifier-dirty-hint" hidden>高级表单有未应用的修改。请应用或点击“放弃修改”。</p>
+        </div>
         <div class="modifier-pet" id="modPet">—</div>
-        <p class="setting-help">金币和道具修改会在写入前后比较宠物、星球等级和养成字段，拒绝任何会改变它们的写入。</p>
+        <details class="modifier-details" open>
+          <summary>宠物与外观</summary>
+          <div class="modifier-grid">
+            <label class="modifier-field" for="modChar">角色（含阶段）
+              <select id="modChar"></select>
+            </label>
+            <label class="modifier-field" for="modEyes">眼睛（同阶段）
+              <select id="modEyes"></select>
+            </label>
+            <label class="modifier-field" for="modColor">身体颜色
+              <select id="modColor"></select>
+            </label>
+            <label class="modifier-field" for="modAge">年龄（天）
+              <input id="modAge" type="number" min="0" max="999" step="1" inputmode="numeric">
+            </label>
+          </div>
+          <p class="setting-help" id="modAppearanceHelp">外观修改会安装 ParaLab 的 54 字节外观重建补丁到当前存档的模拟器 Flash；不会修改原始 ROM 文件。首次应用前会创建备份。</p>
+          <p class="setting-help">嘴巴属于角色精灵本身，存档没有独立的嘴巴字段；外观由角色、眼睛、颜色、阶段和年龄修改。最接近“基因”的字段是下方“星球等级、基因（Cell）与生态区域”中的 field DNA/Cell 列表。修改角色会同步更新角色自己的 Tama File。</p>
+        </details>
+        <details class="modifier-details" open>
+          <summary>饱腹、幸福与健康</summary>
+          <div class="modifier-grid">
+            <label class="modifier-field" for="modHunger">饱腹度（0–6）
+              <input id="modHunger" type="number" min="0" max="6" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modHappy">幸福度（0–20）
+              <input id="modHappy" type="number" min="0" max="20" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modCleanliness">清洁度（0–3）
+              <input id="modCleanliness" type="number" min="0" max="3" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modFuel">燃料（0–60）
+              <input id="modFuel" type="number" min="0" max="60" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modMistakes">失误次数（0–255）
+              <input id="modMistakes" type="number" min="0" max="255" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modMeals">喂食次数（0–99）
+              <input id="modMeals" type="number" min="0" max="99" step="1" inputmode="numeric">
+            </label>
+            <label class="modifier-field" for="modHappyCount">照顾次数（0–99）
+              <input id="modHappyCount" type="number" min="0" max="99" step="1" inputmode="numeric">
+            </label>
+          </div>
+          <div class="inline-actions modifier-checks">
+            <label class="modifier-check"><input id="modSick" type="checkbox"> 生病</label>
+            <label class="modifier-check"><input id="modVitamin" type="checkbox"> 已服用维生素</label>
+            <label class="modifier-check"><input id="modClearPoop" type="checkbox"> 清除便便计数和事件</label>
+            <button id="btnModCareFill" class="secondary small" type="button">填入满饱腹/幸福/健康</button>
+          </div>
+          <p class="setting-help">“填入”只会改动表单，点击底部“应用高级修改”后才真正写入。写出时会同时清理对应生病计时器和便便事件。</p>
+        </details>
+        <details class="modifier-details">
+          <summary>星球等级、基因（Cell）与生态区域</summary>
+          <div class="modifier-grid">
+            <label class="modifier-field" for="modLevel">等级 / 星球等级（0–10）
+              <input id="modLevel" type="number" min="0" max="10" step="1" inputmode="numeric">
+            </label>
+          </div>
+          <div id="modCells" class="modifier-grid"></div>
+          <p class="setting-help" id="modCellsHelp">field DNA/Cell 列表决定宠物可用的区域/基因。原版 Tropical/Glacier ROM 只有 Tropical、Glacier、Forest 三个；Land、Water、Sky 六区域切换需要 ParaLab/Paramix 的六区域 ROM 合并补丁和其他来源固件。</p>
+          <div id="modPlanetBox" class="modifier-planets" hidden>
+            <label class="modifier-field" for="modPlanet">当前星球
+              <select id="modPlanet"></select>
+            </label>
+            <div class="modifier-checks">
+              <label class="modifier-check"><input id="modPlanetAccess0" type="checkbox"> Cosmic Planet</label>
+              <label class="modifier-check"><input id="modPlanetAccess1" type="checkbox"> New Tamagotchi Planet</label>
+              <label class="modifier-check"><input id="modPlanetAccess2" type="checkbox"> Tamagotchi Planet</label>
+            </div>
+          </div>
+        </details>
+        <details class="modifier-details">
+          <summary>图鉴（Tama File）</summary>
+          <p class="setting-help" id="modBookHelp">图鉴名称来自你自己的 ROM；修改前的进度会保存在“修改前备份”中。</p>
+          <div class="inline-actions">
+            <button id="btnModBookAll" class="secondary small" type="button">全部解锁</button>
+            <button id="btnModBookLock" class="secondary small" type="button">全部锁定</button>
+          </div>
+          <div id="modBook" class="modifier-book"></div>
+        </details>
+        <details class="modifier-details">
+          <summary>任务与养成记录</summary>
+          <p class="setting-help" id="modMissionsHelp">任务的完成标记和计数器会同时修改；养成记录中的年龄、喂食/照顾次数和失误在“饱腹、幸福与健康”里修改。</p>
+          <div class="inline-actions">
+            <button id="btnModMissionsAll" class="secondary small" type="button">全部完成</button>
+            <button id="btnModMissionsReset" class="secondary small" type="button">全部重置</button>
+          </div>
+          <div id="modMissions" class="modifier-check-grid"></div>
+        </details>
+        <p class="setting-help">商店解锁、六生态区域切换属于 ROM 级修改，原版存档没有经过验证的商店/价格字段；本修改器不会猜测写入。持续“无限金币”和“自动照顾”在最新 Paramix/ParaLab 中也属于设备菜单固件 hook，不是存档字段；本页提供“最大金币”和表单式状态恢复，不安装该设备菜单代码。</p>
+        <p class="setting-help">当前页只修改存档和外观重建代码覆盖层；原始 ROM 文件和旧存档由“修改前备份”保留。</p>
+        <div class="inline-actions modifier-apply-actions">
+          <button id="btnModAdvancedApply" class="primary" type="button">应用高级修改</button>
+          <button id="btnModAdvancedReset" class="secondary" type="button">放弃修改</button>
+        </div>
       </section>
       <div id="modifierError" class="form-error" role="alert" hidden></div>
       <p class="modal-footnote">修改器只修改本机当前存档；写入后游戏会按修改后的存档重新载入。每次应用前会自动生成一个“修改前备份”存档。</p>

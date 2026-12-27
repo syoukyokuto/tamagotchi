@@ -473,6 +473,29 @@ dialog.small-modal { width: min(92vw, 430px); }
 }
 .modifier-field input[type="number"]:focus, .modifier-field select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(109, 226, 255, .13); }
 .modifier-pet { padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07); background: rgba(3, 6, 27, .3); color: #dcdcff; font-size: 12px; line-height: 1.7; }
+.modifier-advanced { display: flex; flex-direction: column; gap: 12px; }
+.modifier-advanced-title h3 { margin-bottom: 5px; }
+.modifier-dirty-hint { margin: 0; padding: 9px 11px; border-radius: 11px; border: 1px solid rgba(255, 190, 110, .35); background: rgba(255, 174, 73, .1); color: #ffe0b5; font-size: 11px; line-height: 1.55; }
+.modifier-details { border: 1px solid rgba(255,255,255,.065); border-radius: 14px; background: rgba(3, 6, 27, .22); padding: 0 13px; }
+.modifier-details > summary { cursor: pointer; padding: 13px 0; color: var(--ink); font-size: 13px; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
+.modifier-details > summary::-webkit-details-marker { display: none; }
+.modifier-details > summary::before { content: "▸"; color: var(--cyan); font-size: 11px; transition: transform .15s ease; }
+.modifier-details[open] > summary::before { transform: rotate(90deg); }
+.modifier-details[open] { padding-bottom: 14px; }
+.modifier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.modifier-checks { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; }
+.modifier-check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; cursor: pointer; }
+.modifier-check input { accent-color: var(--accent); width: 16px; height: 16px; flex: 0 0 auto; }
+.modifier-book { display: grid; gap: 14px; margin-top: 12px; max-height: 420px; overflow: auto; padding-right: 4px; }
+.modifier-book-group h4 { margin: 0 0 7px; font-size: 12px; color: var(--ink); }
+.modifier-book-group h4 small { color: var(--muted-2); font-weight: 400; }
+.modifier-book-grid, .modifier-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.modifier-book-grid .modifier-check, .modifier-check-grid .modifier-check { align-items: flex-start; }
+.modifier-book-entry span { color: var(--muted-2); font-size: 10px; }
+.modifier-check-grid { margin-top: 12px; max-height: 360px; overflow: auto; padding-right: 4px; }
+.modifier-planets { margin-top: 13px; display: flex; flex-direction: column; gap: 10px; }
+.modifier-apply-actions { margin-top: 2px; }
+.modifier-advanced button:disabled, .modifier-advanced select:disabled, .modifier-advanced input:disabled { opacity: .45; cursor: not-allowed; }
 .diagnostics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .diagnostics > div { display: flex; flex-direction: column; gap: 3px; padding: 10px 11px; border-radius: 11px; background: rgba(3, 6, 27, .32); border: 1px solid rgba(255,255,255,.055); }
 .diagnostics span { font-size: 10px; color: var(--muted-2); }
@@ -579,6 +602,8 @@ dialog.small-modal { width: min(92vw, 430px); }
   .modal-actions { padding: 12px 18px 16px; }
   .modifier-inline { align-items: stretch; flex-direction: column; }
   .modifier-field { width: 100%; flex: 1 1 auto; }
+  .modifier-grid { grid-template-columns: 1fr; }
+  .modifier-book-grid, .modifier-check-grid { grid-template-columns: 1fr; }
   .save-summary { align-items: flex-start; flex-direction: column; }
   .save-summary-actions { width: 100%; }
   .save-summary-actions button { flex: 1; }

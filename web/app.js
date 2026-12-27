@@ -31,6 +31,15 @@ for (const id of [
   'modItemSummary', 'modItemSelect', 'modItemCountInput',
   'btnModItemApply', 'btnModFillItems', 'btnModAddMissing', 'modPet',
   'modCatalogHelp',
+  'modifierAdvanced', 'modAdvancedDirtyHint', 'modAppearanceHelp',
+  'modChar', 'modEyes', 'modColor', 'modAge',
+  'modHunger', 'modHappy', 'modCleanliness', 'modFuel', 'modMistakes',
+  'modMeals', 'modHappyCount', 'modSick', 'modVitamin', 'modClearPoop',
+  'btnModCareFill', 'modLevel', 'modCells', 'modCellsHelp', 'modPlanetBox',
+  'modPlanet', 'modPlanetAccess0', 'modPlanetAccess1', 'modPlanetAccess2',
+  'modBook', 'modBookHelp', 'btnModBookAll', 'btnModBookLock',
+  'modMissions', 'modMissionsHelp', 'btnModMissionsAll', 'btnModMissionsReset',
+  'btnModAdvancedApply', 'btnModAdvancedReset',
   'renameDialog', 'renameInput', 'btnRenameConfirm',
   'confirmDialog', 'confirmTitle', 'confirmText', 'btnConfirmOk',
   'busyOverlay', 'busyText', 'toast',
@@ -55,6 +64,7 @@ const state = {
   measuredSpeed: null,
   modifierInfo: null,
   modifierBusy: false,
+  modifierAdvancedDirty: false,
   modifierSeq: 0,
   modifierPending: new Map(),
   saveSeq: 0,
@@ -1026,6 +1036,294 @@ function showModifierError(error) {
   dom.modifierError.hidden = false;
 }
 
+function modifierCharacterValue(id, stage) {
+  return `${id}:${stage}`;
+}
+
+function parseModifierCharacterValue(value) {
+  const [id, stage] = String(value || '').split(':').map(Number);
+  if (!Number.isInteger(id) || !Number.isInteger(stage)) return null;
+  return { id, stage };
+}
+
+function modifierCharacterLabel(character) {
+  return `${character.name} · #${character.id} · ${character.fieldName || '—'}`;
+}
+
+function fillModifierCharacterSelect(select, characters, currentId, currentStage) {
+  select.replaceChildren();
+  const groups = new Map();
+  for (const character of characters) {
+    if (!groups.has(character.stage)) groups.set(character.stage, []);
+    groups.get(character.stage).push(character);
+  }
+  for (const stage of [...groups.keys()].sort((a, b) => a - b)) {
+    const group = document.createElement('optgroup');
+    group.label = `阶段 ${stage}`;
+    for (const character of groups.get(stage)) {
+      const option = document.createElement('option');
+      option.value = modifierCharacterValue(character.id, character.stage);
+      option.textContent = modifierCharacterLabel(character);
+      group.append(option);
+    }
+    select.append(group);
+  }
+  if (currentId) {
+    const target = modifierCharacterValue(currentId, currentStage);
+    if (![...select.options].some((option) => option.value === target)) {
+      select.append(new Option(`当前角色 #${currentId} · 阶段 ${currentStage}`, target));
+    }
+    select.value = target;
+  }
+  if (!select.value && select.options.length) select.value = select.options[0].value;
+}
+
+function fillModifierEyeSelect(select, characters, stage, preferredId, bodyId) {
+  select.replaceChildren();
+  const list = characters.filter((character) => character.stage === stage);
+  for (const character of list) {
+    const option = document.createElement('option');
+    option.value = modifierCharacterValue(character.id, character.stage);
+    option.textContent = modifierCharacterLabel(character);
+    select.append(option);
+  }
+  const targetId = list.some((character) => character.id === preferredId) ? preferredId
+    : list.some((character) => character.id === bodyId) ? bodyId
+      : list[0]?.id;
+  if (targetId) select.value = modifierCharacterValue(targetId, stage);
+  if (!select.value && preferredId) {
+    const target = modifierCharacterValue(preferredId, stage);
+    select.append(new Option(`当前眼睛 #${preferredId} · 阶段 ${stage}`, target));
+    select.value = target;
+  }
+}
+
+function fillModifierColorSelect(select, current) {
+  select.replaceChildren();
+  select.append(new Option('默认 (31)', '31'));
+  for (let index = 0; index < 16; index++) {
+    select.add(new Option(`颜色 ${index}`, String(index)));
+  }
+  select.value = String(current);
+  if (!select.value) select.value = '31';
+}
+
+function refreshModifierEyeSelect() {
+  const info = state.modifierInfo;
+  if (!info || !Array.isArray(info.characters)) return;
+  const body = parseModifierCharacterValue(dom.modChar.value);
+  if (!body) return;
+  const oldEye = parseModifierCharacterValue(dom.modEyes.value);
+  const preferred = oldEye && oldEye.stage === body.stage ? oldEye.id : body.id;
+  fillModifierEyeSelect(dom.modEyes, info.characters, body.stage, preferred, body.id);
+}
+
+function syncModifierDraftUI() {
+  const dirty = state.modifierAdvancedDirty;
+  if (dom.modAdvancedDirtyHint) dom.modAdvancedDirtyHint.hidden = !dirty;
+  if (dom.btnModAdvancedReset) {
+    dom.btnModAdvancedReset.disabled = state.modifierBusy || !state.modifierInfo || !dirty;
+  }
+  if (dirty) {
+    for (const control of dom.modifierDialog.querySelectorAll(
+      '[data-skip-seconds], #btnModPointsApply, #btnModPointsMax, #btnModItemApply, #btnModFillItems, #btnModAddMissing',
+    )) control.disabled = true;
+  }
+}
+
+function markModifierAdvancedDirty() {
+  if (!state.modifierInfo) return;
+  if (!state.modifierAdvancedDirty) state.modifierAdvancedDirty = true;
+  syncModifierDraftUI();
+}
+
+function handleModifierAdvancedEdit(event) {
+  if (event.target === dom.modChar) refreshModifierEyeSelect();
+  markModifierAdvancedDirty();
+}
+
+function renderModifierAdvancedInfo(info, busy) {
+  if (!info) {
+    dom.modChar.replaceChildren();
+    dom.modEyes.replaceChildren();
+    dom.modColor.replaceChildren();
+    for (const id of ['modAge', 'modHunger', 'modHappy', 'modCleanliness', 'modFuel', 'modMistakes',
+      'modMeals', 'modHappyCount', 'modLevel']) {
+      dom[id].value = '';
+    }
+    dom.modSick.checked = false;
+    dom.modVitamin.checked = false;
+    dom.modClearPoop.checked = false;
+    dom.modCells.replaceChildren();
+    dom.modBook.replaceChildren();
+    dom.modMissions.replaceChildren();
+    dom.modPlanetBox.hidden = true;
+    dom.modAppearanceHelp.textContent = '没有可用的外观数据。';
+    dom.modCellsHelp.textContent = '没有可用的生态区域数据。';
+    dom.modBookHelp.textContent = '没有可用的图鉴数据。';
+    dom.modMissionsHelp.textContent = '没有可用的任务数据。';
+    dom.btnModCareFill.disabled = true;
+    dom.btnModBookAll.disabled = true;
+    dom.btnModBookLock.disabled = true;
+    dom.btnModMissionsAll.disabled = true;
+    dom.btnModMissionsReset.disabled = true;
+    dom.btnModAdvancedApply.disabled = true;
+    return;
+  }
+
+  const pet = info.pet || {};
+  const characters = Array.isArray(info.characters) ? info.characters : [];
+  const appearanceOk = !!(info.appearance?.supported && pet.alive);
+  fillModifierCharacterSelect(dom.modChar, characters, pet.characterId, pet.stage);
+  fillModifierEyeSelect(dom.modEyes, characters, pet.stage, pet.eyeId, pet.characterId);
+  fillModifierColorSelect(dom.modColor, pet.color);
+  dom.modChar.disabled = busy || !appearanceOk;
+  dom.modEyes.disabled = busy || !appearanceOk;
+  dom.modColor.disabled = busy || !appearanceOk;
+  dom.modAge.value = pet.alive ? String(pet.age ?? 0) : '';
+  dom.modAge.disabled = busy || !pet.alive;
+  if (!info.appearance?.supported) {
+    dom.modAppearanceHelp.textContent = `当前 ROM 不支持外观重绘：${info.appearance?.reason || '缺少可用的外观重建表'}。角色、眼睛和颜色修改已禁用。`;
+  } else if (info.appearance.status === 'patched') {
+    dom.modAppearanceHelp.textContent = '外观重建补丁已在当前存档的 Flash 覆盖层中；修改角色/眼睛/颜色后游戏会按新外观重绘。';
+  } else if (info.appearance.status === 'stock') {
+    dom.modAppearanceHelp.textContent = '当前是原版外观重建代码。应用外观修改时会把 ParaLab 的 54 字节重建补丁写入当前存档的模拟器 Flash 覆盖层（不会写入原始 ROM 文件），并先创建备份。';
+  } else {
+    dom.modAppearanceHelp.textContent = '检测到未知的外观重建代码；为避免损坏 ROM 外观，外观修改不可用。';
+  }
+
+  const careDisabled = busy || !pet.alive;
+  for (const [id, value] of [
+    ['modHunger', pet.hunger], ['modHappy', pet.happiness], ['modCleanliness', pet.cleanliness],
+    ['modFuel', pet.fuel], ['modMistakes', pet.mistakes], ['modMeals', pet.meals],
+    ['modHappyCount', pet.happinessCount],
+  ]) {
+    dom[id].value = pet.alive ? String(value ?? 0) : '';
+    dom[id].disabled = careDisabled;
+  }
+  dom.modSick.checked = !!pet.sick;
+  dom.modSick.disabled = careDisabled;
+  dom.modVitamin.checked = !!pet.vitamin;
+  dom.modVitamin.disabled = careDisabled;
+  dom.modClearPoop.checked = false;
+  dom.modClearPoop.disabled = careDisabled;
+  dom.btnModCareFill.disabled = careDisabled;
+  dom.modLevel.value = String(pet.level ?? 0);
+  dom.modLevel.disabled = busy;
+
+  dom.modCells.replaceChildren();
+  if (info.cells && Array.isArray(info.cells.counts)) {
+    for (const cell of info.cells.counts) {
+      const label = document.createElement('label');
+      label.className = 'modifier-field';
+      label.textContent = `${info.cells.names?.[info.cells.ids.indexOf(cell.id)] || `生态 ${cell.id}`}（${cell.id}）`;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0';
+      input.max = '11';
+      input.step = '1';
+      input.inputMode = 'numeric';
+      input.dataset.cellId = String(cell.id);
+      input.value = String(cell.count);
+      input.disabled = busy;
+      label.append(input);
+      dom.modCells.append(label);
+    }
+    const names = info.cells.names?.join(' / ') || '';
+    dom.modCellsHelp.textContent = info.sixField
+      ? `当前检测到六区域补丁标记（${names}）；field DNA/Cell 数量总和不能超过 11。`
+      : `当前 ROM 提供 ${info.cells.ids.length} 个基因/Cell 区域：${names}；数量总和不能超过 11。Land/Water/Sky 六区域切换需要六区域 ROM 合并补丁和其他来源固件。`;
+  } else {
+    dom.modCellsHelp.textContent = '当前存档没有可识别的生态区域列表。';
+  }
+
+  if (info.family === 'neon' && info.planet !== null && info.planet !== undefined) {
+    dom.modPlanetBox.hidden = false;
+    dom.modPlanet.replaceChildren(
+      new Option('Cosmic Planet', '0'),
+      new Option('New Tamagotchi Planet', '1'),
+      new Option('Tamagotchi Planet', '2'),
+    );
+    dom.modPlanet.value = String(info.planet);
+    dom.modPlanet.disabled = busy;
+    for (let index = 0; index < 3; index++) {
+      const box = dom[`modPlanetAccess${index}`];
+      box.checked = !!(info.planets & (1 << index));
+      box.disabled = busy;
+    }
+  } else {
+    dom.modPlanetBox.hidden = true;
+  }
+
+  dom.modBook.replaceChildren();
+  if (info.book?.supported && Array.isArray(info.book.entries)) {
+    const unlocked = info.book.entries.filter((entry) => entry.unlocked).length;
+    dom.modBookHelp.textContent = `从 ROM 读取 ${info.book.entries.length} 个 Tama File 条目；当前已解锁 ${unlocked} 个。修改会让角色在游戏中进入图鉴。`;
+    const fragment = document.createDocumentFragment();
+    for (const field of info.book.fields || []) {
+      const group = document.createElement('div');
+      group.className = 'modifier-book-group';
+      const heading = document.createElement('h4');
+      const count = info.book.entries.filter((entry) => entry.field === field.index && entry.unlocked).length;
+      heading.textContent = `${field.title}  `;
+      const small = document.createElement('small');
+      small.textContent = `${count}/${info.book.entries.filter((entry) => entry.field === field.index).length}`;
+      heading.append(small);
+      const grid = document.createElement('div');
+      grid.className = 'modifier-book-grid';
+      for (const entry of info.book.entries.filter((item) => item.field === field.index)) {
+        const label = document.createElement('label');
+        label.className = 'modifier-check modifier-book-entry';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.bookBit = String(entry.bit);
+        input.checked = !!entry.unlocked;
+        input.disabled = busy;
+        const text = document.createElement('span');
+        text.textContent = `${entry.name} #${entry.id}`;
+        label.append(input, text);
+        grid.append(label);
+      }
+      group.append(heading, grid);
+      fragment.append(group);
+    }
+    dom.modBook.append(fragment);
+    dom.btnModBookAll.disabled = busy;
+    dom.btnModBookLock.disabled = busy;
+  } else {
+    dom.modBookHelp.textContent = '当前 ROM/版本没有可识别的 Tama File 图鉴布局；图鉴修改已停用。';
+    dom.btnModBookAll.disabled = true;
+    dom.btnModBookLock.disabled = true;
+  }
+
+  dom.modMissions.replaceChildren();
+  if (Array.isArray(info.missions) && info.missions.length) {
+    const done = info.missions.filter((mission) => mission.complete).length;
+    dom.modMissionsHelp.textContent = `共 ${info.missions.length} 项任务，当前完成 ${done} 项；勾选会同时调整任务计数器和完成标记。`;
+    for (const mission of info.missions) {
+      const label = document.createElement('label');
+      label.className = 'modifier-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.missionIndex = String(mission.index);
+      input.checked = !!mission.complete;
+      input.disabled = busy;
+      const text = document.createElement('span');
+      text.textContent = `${mission.nameZh || mission.name}（${mission.value}/${mission.target}）`;
+      label.append(input, text);
+      dom.modMissions.append(label);
+    }
+    dom.btnModMissionsAll.disabled = busy;
+    dom.btnModMissionsReset.disabled = busy;
+  } else {
+    dom.modMissionsHelp.textContent = '当前版本的任务使用 Neon 独立进度结构，暂不支持直接修改。';
+    dom.btnModMissionsAll.disabled = true;
+    dom.btnModMissionsReset.disabled = true;
+  }
+  dom.btnModAdvancedApply.disabled = busy;
+  syncModifierDraftUI();
+}
+
 function renderModifierInfo() {
   const info = state.modifierInfo;
   const busy = state.modifierBusy;
@@ -1044,6 +1342,9 @@ function renderModifierInfo() {
     dom.modPet.textContent = '—';
     dom.btnModAddMissing.textContent = '添加全部缺失普通道具';
     dom.modCatalogHelp.textContent = '道具名称从你自己的 ROM 扫描得到，不随网站发布；添加缺失道具会跳过游戏的固定道具。';
+    state.modifierAdvancedDirty = false;
+    renderModifierAdvancedInfo(null, busy);
+    syncModifierDraftUI();
     return;
   }
   const address = Number.isInteger(info.settingsAddress) ? `0x${info.settingsAddress.toString(16)}` : '—';
@@ -1081,20 +1382,26 @@ function renderModifierInfo() {
   }
   const pet = info.pet || {};
   dom.modPet.textContent =
-    `${pet.alive ? '存活' : '无宠物'} · 角色 ${pet.characterId ?? '—'} · 阶段 ${pet.stage ?? '—'} · ` +
-    `等级 ${pet.level ?? '—'} · 饱食 ${pet.hunger ?? '—'} · 快乐 ${pet.happiness ?? '—'} · ${pet.sick ? '生病' : '健康'}`;
+    `${pet.alive ? '存活' : '无宠物'} · 角色 ${pet.characterId ?? '—'}${pet.characterName ? ` ${pet.characterName}` : ''} · ` +
+    `眼睛 ${pet.eyeId ?? '—'}${pet.eyeName ? ` ${pet.eyeName}` : ''} · 阶段 ${pet.stage ?? '—'} · ` +
+    `等级 ${pet.level ?? '—'} · 年龄 ${pet.age ?? '—'} 天 · 饱食 ${pet.hunger ?? '—'} · 快乐 ${pet.happiness ?? '—'} · ${pet.sick ? '生病' : '健康'}`;
   dom.btnModAddMissing.textContent = missing.length
     ? `添加全部缺失普通道具（${missing.length}）`
     : '添加全部缺失普通道具';
   dom.modCatalogHelp.textContent = catalog.length
     ? `道具名称从你自己的 ROM 扫描得到（${catalog.length} 种），不随网站发布；添加缺失道具会跳过固定道具。`
     : '未能从 ROM 扫描到道具目录；仍可按游戏内道具 ID 修改现有道具数量，但不能显示名称或添加缺失道具。';
-  if (busy) return;
+  renderModifierAdvancedInfo(info, busy);
+  if (busy) {
+    syncModifierDraftUI();
+    return;
+  }
   dom.btnModItemApply.disabled = !items.length;
   dom.btnModFillItems.disabled = !items.length || items.every((item) => item.count === 15);
   dom.btnModAddMissing.disabled = !missing.length;
   dom.modItemSelect.disabled = !items.length;
   dom.modItemCountInput.disabled = !items.length;
+  syncModifierDraftUI();
 }
 
 async function refreshModifierInfo() {
@@ -1122,6 +1429,7 @@ async function openModifierDialog() {
   releaseAllInputs();
   state.modifierInfo = null;
   state.modifierBusy = true;
+  state.modifierAdvancedDirty = false;
   dom.modifierError.hidden = true;
   if (!dom.modifierDialog.open) dom.modifierDialog.showModal();
   renderModifierInfo();
@@ -1150,6 +1458,10 @@ async function createModifierBackup() {
 
 async function applyModifierAction(action, params, confirmationText) {
   if (!state.ready || state.modifierBusy || !state.modifierInfo) return;
+  if (state.modifierAdvancedDirty) {
+    showToast('请先应用或放弃高级表单中的修改', 3000);
+    return;
+  }
   const ok = await askConfirm(
     '应用修改',
     `${confirmationText}\n\n将先自动保存并创建一个“修改前备份”存档；写入后游戏会按新存档重新载入。`,
@@ -1181,6 +1493,7 @@ async function applyModifierAction(action, params, confirmationText) {
     renderModifierInfo();
   } catch (error) {
     state.modifierBusy = false;
+    state.modifierAdvancedDirty = false;
     renderModifierInfo();
     showModifierError(error);
     showToast(`修改失败：${error && error.message ? error.message : error}`, 5000);
@@ -1262,6 +1575,250 @@ async function requestModifierTimeSkip(seconds) {
     'time', { seconds },
     `将游戏时间向前推进 ${label}。`,
   );
+}
+
+function modifierIntegerFromInput(input, min, max, label) {
+  const raw = String(input.value ?? '').trim();
+  if (raw === '') throw new Error(`${label}不能为空`);
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${label}必须是 ${min}–${max} 的整数`);
+  }
+  return value;
+}
+
+function modifierCharacterName(info, id) {
+  const entry = Array.isArray(info?.characters) ? info.characters.find((character) => character.id === id) : null;
+  return entry ? `${entry.name}（#${id}）` : `#${id}`;
+}
+
+function readModifierAdvancedForm() {
+  const info = state.modifierInfo;
+  if (!info) throw new Error('修改器数据尚未就绪');
+  const pet = info.pet || {};
+  const changes = {};
+  const labels = [];
+  let appearance = null;
+
+  const pointsRaw = dom.modPointsInput.value.trim();
+  if (pointsRaw !== '') {
+    const points = Number(pointsRaw);
+    if (!Number.isInteger(points) || points < 0 || points > 99999) {
+      throw new Error('金币必须是 0–99,999 的整数');
+    }
+    if (points !== info.points) {
+      changes.points = points;
+      labels.push(`金币 ${formatNumber(info.points)} → ${formatNumber(points)}`);
+    }
+  }
+  const item = selectedModifierItem();
+  if (item) {
+    const raw = dom.modItemCountInput.value.trim();
+    if (raw !== '') {
+      const count = Number(raw);
+      if (!Number.isInteger(count) || count < 0 || count > 15) throw new Error('道具数量必须是 0–15 的整数');
+      if (count !== item.count) {
+        changes.items = [[item.slot, count]];
+        labels.push(`道具 #${item.id} ${modifierItemName(info, item.id)} ${item.count} → ${count}`);
+      }
+    }
+  }
+
+  if (pet.alive) {
+    const body = parseModifierCharacterValue(dom.modChar.value);
+    const eyes = parseModifierCharacterValue(dom.modEyes.value);
+    if (!body || !eyes) throw new Error('请选择有效的角色和眼睛');
+    const color = Number(dom.modColor.value);
+    if (!Number.isInteger(color) || (color !== 31 && (color < 0 || color > 15))) {
+      throw new Error('请选择有效的身体颜色');
+    }
+    const appearanceChanged = body.id !== pet.characterId || body.stage !== pet.stage ||
+      eyes.id !== pet.eyeId || color !== pet.color;
+    if (appearanceChanged) {
+      if (!info.appearance?.supported) {
+        throw new Error(info.appearance?.reason || '当前 ROM 不支持外观重建');
+      }
+      if (eyes.stage !== body.stage) throw new Error('眼睛必须和角色属于同一成长阶段');
+      const known = (id) => info.characters?.some((character) => character.id === id && character.stage === body.stage);
+      if ((body.id !== pet.characterId || body.stage !== pet.stage) && !known(body.id)) {
+        throw new Error('所选角色不在当前 ROM 的角色表中');
+      }
+      if ((eyes.id !== pet.eyeId || body.stage !== pet.stage) && !known(eyes.id)) {
+        throw new Error('所选眼睛不在当前 ROM 的角色表中');
+      }
+      appearance = { body: body.id, eyes: eyes.id, stage: body.stage, color };
+      if (body.id !== pet.characterId || body.stage !== pet.stage) {
+        labels.push(`角色 ${pet.characterName || '#' + pet.characterId} → ${modifierCharacterName(info, body.id)}（阶段 ${body.stage}）`);
+      }
+      if (eyes.id !== pet.eyeId) labels.push(`眼睛 ${pet.eyeName || '#' + pet.eyeId} → ${modifierCharacterName(info, eyes.id)}`);
+      if (color !== pet.color) labels.push(`颜色 ${pet.color} → ${color === 31 ? '默认' : color}`);
+    }
+
+    const age = modifierIntegerFromInput(dom.modAge, 0, 999, '年龄');
+    if (age !== pet.age) { changes.age = age; labels.push(`年龄 ${pet.age} → ${age} 天`); }
+    const hunger = modifierIntegerFromInput(dom.modHunger, 0, 6, '饱腹度');
+    if (hunger !== pet.hunger) { changes.hunger = hunger; labels.push(`饱腹度 ${pet.hunger} → ${hunger}`); }
+    const happiness = modifierIntegerFromInput(dom.modHappy, 0, 20, '幸福度');
+    if (happiness !== pet.happiness) { changes.happiness = happiness; labels.push(`幸福度 ${pet.happiness} → ${happiness}`); }
+    const cleanliness = modifierIntegerFromInput(dom.modCleanliness, 0, 3, '清洁度');
+    if (cleanliness !== pet.cleanliness) { changes.cleanliness = cleanliness; labels.push(`清洁度 ${pet.cleanliness} → ${cleanliness}`); }
+    const fuel = modifierIntegerFromInput(dom.modFuel, 0, 60, '燃料');
+    if (fuel !== pet.fuel) { changes.fuel = fuel; labels.push(`燃料 ${pet.fuel} → ${fuel}`); }
+    const mistakes = modifierIntegerFromInput(dom.modMistakes, 0, 255, '失误次数');
+    if (mistakes !== pet.mistakes) { changes.mistakes = mistakes; labels.push(`失误 ${pet.mistakes} → ${mistakes}`); }
+    const meals = modifierIntegerFromInput(dom.modMeals, 0, 99, '喂食次数');
+    if (meals !== pet.meals) { changes.meals = meals; labels.push(`喂食 ${pet.meals} → ${meals}`); }
+    const happyCount = modifierIntegerFromInput(dom.modHappyCount, 0, 99, '照顾次数');
+    if (happyCount !== pet.happinessCount) { changes.happinessCount = happyCount; labels.push(`照顾 ${pet.happinessCount} → ${happyCount}`); }
+    if (dom.modSick.checked !== !!pet.sick) {
+      changes.sick = dom.modSick.checked;
+      labels.push(dom.modSick.checked ? '设为生病' : '治愈');
+    }
+    if (dom.modVitamin.checked !== !!pet.vitamin) {
+      changes.vitamin = dom.modVitamin.checked;
+      labels.push(dom.modVitamin.checked ? '服用维生素' : '移除维生素状态');
+    }
+    if (dom.modClearPoop.checked) { changes.clearPoop = true; labels.push('清除便便和事件'); }
+  }
+
+  const level = modifierIntegerFromInput(dom.modLevel, 0, 10, '等级');
+  if (level !== pet.level) { changes.level = level; labels.push(`等级 ${pet.level} → ${level}`); }
+
+  if (info.cells && Array.isArray(info.cells.counts)) {
+    let changed = false;
+    const counts = [];
+    for (const cell of info.cells.counts) {
+      const input = dom.modCells.querySelector(`input[data-cell-id="${cell.id}"]`);
+      if (!input) continue;
+      const value = modifierIntegerFromInput(input, 0, 11, `${info.cells.names?.[info.cells.ids.indexOf(cell.id)] || '生态区域'}数量`);
+      counts.push([cell.id, value]);
+      if (value !== cell.count) changed = true;
+    }
+    if (changed) {
+      changes.cells = counts;
+      labels.push('生态区域数量');
+    }
+  }
+
+  if (info.family === 'neon' && info.planet !== null && info.planet !== undefined) {
+    const planet = Number(dom.modPlanet.value);
+    let planets = 0;
+    for (let index = 0; index < 3; index++) {
+      if (dom[`modPlanetAccess${index}`].checked) planets |= 1 << index;
+    }
+    if (planet !== info.planet || planets !== info.planets) {
+      changes.planet = planet;
+      changes.planets = planets;
+      labels.push('Neon 星球与访问权限');
+    }
+  }
+
+  if (state.modifierInfo.missions?.length) {
+    const completed = [];
+    const reset = [];
+    for (const mission of info.missions) {
+      const input = dom.modMissions.querySelector(`input[data-mission-index="${mission.index}"]`);
+      if (!input || input.checked === mission.complete) continue;
+      (input.checked ? completed : reset).push([mission.index, input.checked]);
+    }
+    if (completed.length || reset.length) {
+      changes.missions = [...completed, ...reset];
+      const parts = [];
+      if (completed.length) parts.push(`完成 ${completed.length} 项`);
+      if (reset.length) parts.push(`重置 ${reset.length} 项`);
+      labels.push(`任务：${parts.join('、')}`);
+    }
+  }
+
+  if (info.book?.supported && info.book.entries?.length) {
+    const unlock = [];
+    const lock = [];
+    for (const entry of info.book.entries) {
+      const input = dom.modBook.querySelector(`input[data-book-bit="${entry.bit}"]`);
+      if (!input || input.checked === entry.unlocked) continue;
+      (input.checked ? unlock : lock).push([entry.bit, input.checked]);
+    }
+    if (unlock.length || lock.length) {
+      changes.book = [...unlock, ...lock];
+      const parts = [];
+      if (unlock.length) parts.push(`解锁 ${unlock.length}`);
+      if (lock.length) parts.push(`锁定 ${lock.length}`);
+      labels.push(`图鉴：${parts.join('、')}`);
+    }
+  }
+
+  return { changes, appearance, labels };
+}
+
+async function applyModifierAdvanced() {
+  if (!state.ready || state.modifierBusy || !state.modifierInfo) return;
+  let draft;
+  try {
+    draft = readModifierAdvancedForm();
+  } catch (error) {
+    showModifierError(error);
+    return;
+  }
+  const { changes, appearance, labels } = draft;
+  if (!Object.keys(changes).length && !appearance) {
+    showToast('没有修改', 3000);
+    return;
+  }
+  const summary = labels.length ? labels.join('；') : '应用高级修改';
+  const ok = await askConfirm(
+    '应用高级修改',
+    `${summary}。\n\n将先自动保存并创建“修改前备份”存档；写入后游戏会按新存档重新载入。`,
+    '应用',
+  );
+  if (!ok) return;
+  state.modifierBusy = true;
+  dom.modifierError.hidden = true;
+  renderModifierInfo();
+  dom.modifierStatus.textContent = appearance
+    ? '正在安装外观重建补丁、更新宠物并重新载入…'
+    : '正在写入高级存档字段并重新载入…';
+  try {
+    await enqueueSave();
+    const backup = await createModifierBackup();
+    const info = await requestWorkerModifier({
+      type: 'modifier-apply-advanced', changes, appearance,
+    }, 120000);
+    state.modifierInfo = info;
+    state.modifierBusy = false;
+    state.modifierAdvancedDirty = false;
+    if (info && info.applied) {
+      await enqueueSave();
+      state.stats = null;
+      state.measuredSpeed = null;
+      clearCanvas();
+      showWakeHint();
+      showToast(`已应用：${info.applied}。备份：${backup.name}`, 5200);
+    } else {
+      showToast('没有变化；当前值已经相同', 3600);
+    }
+    renderModifierInfo();
+  } catch (error) {
+    state.modifierBusy = false;
+    state.modifierAdvancedDirty = false;
+    renderModifierInfo();
+    showModifierError(error);
+    showToast(`修改失败：${error && error.message ? error.message : error}`, 5000);
+  }
+}
+
+async function resetModifierAdvanced() {
+  if (state.modifierBusy) return;
+  if (state.modifierAdvancedDirty) {
+    const ok = await askConfirm(
+      '放弃高级修改',
+      '表单中尚未应用的修改会被丢弃；已经保存的存档不会改变。',
+      '放弃',
+    );
+    if (!ok) return;
+  }
+  state.modifierAdvancedDirty = false;
+  dom.modifierError.hidden = true;
+  renderModifierInfo();
 }
 
 function savePayloadFromBuffer(buffer, name, savedAt, guestSeconds) {
@@ -2116,6 +2673,34 @@ function bindAppEvents() {
   dom.btnModItemApply.addEventListener('click', () => { void requestModifierItemCount(); });
   dom.btnModFillItems.addEventListener('click', () => { void requestModifierFillItems(); });
   dom.btnModAddMissing.addEventListener('click', () => { void requestModifierAddMissing(); });
+  dom.modifierAdvanced.addEventListener('input', handleModifierAdvancedEdit);
+  dom.modifierAdvanced.addEventListener('change', handleModifierAdvancedEdit);
+  dom.btnModCareFill.addEventListener('click', () => {
+    dom.modHunger.value = '6';
+    dom.modHappy.value = '20';
+    dom.modCleanliness.value = '3';
+    dom.modSick.checked = false;
+    dom.modVitamin.checked = false;
+    markModifierAdvancedDirty();
+  });
+  dom.btnModBookAll.addEventListener('click', () => {
+    for (const input of dom.modBook.querySelectorAll('input[data-book-bit]')) input.checked = true;
+    markModifierAdvancedDirty();
+  });
+  dom.btnModBookLock.addEventListener('click', () => {
+    for (const input of dom.modBook.querySelectorAll('input[data-book-bit]')) input.checked = false;
+    markModifierAdvancedDirty();
+  });
+  dom.btnModMissionsAll.addEventListener('click', () => {
+    for (const input of dom.modMissions.querySelectorAll('input[data-mission-index]')) input.checked = true;
+    markModifierAdvancedDirty();
+  });
+  dom.btnModMissionsReset.addEventListener('click', () => {
+    for (const input of dom.modMissions.querySelectorAll('input[data-mission-index]')) input.checked = false;
+    markModifierAdvancedDirty();
+  });
+  dom.btnModAdvancedApply.addEventListener('click', () => { void applyModifierAdvanced(); });
+  dom.btnModAdvancedReset.addEventListener('click', () => { void resetModifierAdvanced(); });
   dom.btnZoomReset.addEventListener('click', () => resetZoom(true));
   dom.btnPause.addEventListener('click', () => {
     if (!state.ready) return;

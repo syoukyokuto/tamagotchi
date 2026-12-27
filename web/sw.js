@@ -1,6 +1,6 @@
 // Offline app-shell cache.  User ROMs and saves live in IndexedDB and are never
 // fetched by this service worker or sent anywhere.
-const VERSION = 'paradise-web-v8';
+const VERSION = 'paradise-web-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,9 @@ const ASSETS = [
   './icons/icon-512.png',
   './icons/maskable-512.png',
   './icons/apple-touch-icon.png',
+  './MODIFIER.md',
+  './analysis/Paramix-Studio.md',
+  './analysis/ParaLab.md',
   './THIRD_PARTY_NOTICES.md',
   './LICENSE',
 ];
