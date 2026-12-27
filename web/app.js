@@ -2338,7 +2338,6 @@ async function restoreSession() {
 
 const pressed = { a: new Set(), b: new Set(), c: new Set(), wheel: new Set() };
 const wheelDir = { left: new Set(), right: new Set() };
-const wheelTimers = { left: null, right: null };
 const keyInputs = new Map();
 const MIN_PRESS_MS = 85;
 const pressStarted = { a: 0, b: 0, c: 0, wheel: 0 };
@@ -2401,34 +2400,23 @@ function sendDial(delta) {
   if (state.worker && state.ready) state.worker.postMessage({ type: 'dial', delta });
 }
 
-function ensureWheelRepeat(direction) {
-  if (wheelTimers[direction]) return;
-  const tick = () => {
-    if (!wheelDir[direction].size || !state.ready) {
-      wheelTimers[direction] = null;
-      return;
-    }
-    sendDial(direction === 'left' ? -1 : 1);
-    wheelTimers[direction] = setTimeout(tick, 145);
-  };
-  wheelTimers[direction] = setTimeout(tick, 360);
+function sendDialHold(direction, active) {
+  if (state.worker && state.ready) state.worker.postMessage({ type: 'dial-hold', direction, active });
 }
 
 function startWheelTurn(direction, pointerId) {
   if (!state.ready) return;
+  const wasEmpty = wheelDir[direction].size === 0;
   wheelDir[direction].add(pointerId);
   hideHintOnInput();
   sendDial(direction === 'left' ? -1 : 1);
-  ensureWheelRepeat(direction);
+  if (wasEmpty) sendDialHold(direction, true);
 }
 
 function stopWheelTurn(direction, pointerId) {
   if (!wheelDir[direction].has(pointerId)) return;
   wheelDir[direction].delete(pointerId);
-  if (!wheelDir[direction].size && wheelTimers[direction]) {
-    clearTimeout(wheelTimers[direction]);
-    wheelTimers[direction] = null;
-  }
+  if (!wheelDir[direction].size) sendDialHold(direction, false);
 }
 
 function releaseAllInputs() {
@@ -2442,10 +2430,10 @@ function releaseAllInputs() {
   }
   for (const dir of ['left', 'right']) {
     wheelDir[dir].clear();
-    if (wheelTimers[dir]) clearTimeout(wheelTimers[dir]);
-    wheelTimers[dir] = null;
+    sendDialHold(dir, false);
   }
   keyInputs.clear();
+  document.querySelectorAll('.tama-btn.is-down, .wheel-btn.is-down').forEach((el) => el.classList.remove('is-down'));
   if (state.worker && state.ready) state.worker.postMessage({ type: 'input', mask: 0 });
 }
 
@@ -2454,9 +2442,11 @@ function bindHoldButton(button, bit) {
     if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
     event.preventDefault();
     try { button.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+    button.classList.add('is-down');
     pressBit(bit, event.pointerId);
   });
   const release = (event) => {
+    button.classList.remove('is-down');
     if (event && event.pointerId != null) releaseBit(bit, event.pointerId);
   };
   button.addEventListener('pointerup', release);
@@ -2470,10 +2460,12 @@ function bindWheelButton(button, kind) {
     if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
     event.preventDefault();
     try { button.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+    button.classList.add('is-down');
     if (kind === 'press') pressBit('wheel', event.pointerId);
     else startWheelTurn(kind, event.pointerId);
   });
   const release = (event) => {
+    button.classList.remove('is-down');
     if (!event || event.pointerId == null) return;
     if (kind === 'press') releaseBit('wheel', event.pointerId);
     else stopWheelTurn(kind, event.pointerId);
@@ -3036,6 +3028,13 @@ async function boot() {
   syncAudioState();
   audio.setEnabled(state.settings.sound);
   audio.setVolume(state.settings.volume);
+  // Create the audio context while the UI is settling instead of on the first
+  // game input.  The first AudioContext construction can block the main thread
+  // for several hundred ms on iPhone, which made the first long-press/auto-repeat
+  // on the dial feel unresponsive.
+  if (state.settings.sound) {
+    try { void audio.ensure().catch(() => {}); } catch (_) { /* ignore */ }
+  }
   setZoom(state.settings.zoom || 1, 0, 0);
   bindAppEvents();
   renderAll();

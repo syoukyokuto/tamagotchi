@@ -921,3 +921,28 @@ dialog.small-modal { width: min(92vw, 430px); }
   }
   .modal-head .modal-close { order: -1; margin-top: 1px; }
 }
+
+/* Side dial: larger touch targets, moved in from the phone edge, and with clear
+   pressed feedback.  The dial sits close to the screen so the old 29 px mobile
+   targets were easy to miss, and the right-hand arrow sat under the iOS edge
+   gesture area. */
+.controls, .wheel-row, .wheel {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.wheel-btn {
+  -webkit-user-drag: none;
+  min-width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+.wheel-press { min-width: 46px; height: 46px; }
+.wheel-row { right: 4px; top: 20%; }
+.wheel { gap: 4px; padding: 4px; }
+@media (max-width: 640px) {
+  .wheel-row { right: 4px; top: 19%; }
+  .wheel-btn { min-width: 44px; height: 44px; font-size: 15px; }
+  .wheel-press { min-width: 46px; height: 46px; }
+}

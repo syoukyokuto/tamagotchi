@@ -22,6 +22,7 @@ let speed = 1;
 let paused = false;
 let slotId = null;
 let timer = null;
+let dialHold = { left: 0, right: 0 };
 let baseCycles = 0;
 let baseTime = 0;
 let lastFrameAt = 0;
@@ -111,6 +112,14 @@ function loop() {
   if (!active || !machine) return;
   const start = performance.now();
   try {
+    // Pointer/keyboard dial auto-repeat lives in the emulator worker so a busy
+    // main thread (first frame, canvas upload, iOS startup) cannot swallow the
+    // long-press repeat.
+    for (const dir of ['left', 'right']) {
+      if (!dialHold[dir] || start < dialHold[dir]) continue;
+      machine.dial(dir === 'left' ? -1 : 1);
+      dialHold[dir] = start + 145;
+    }
     if (!paused) {
       const sliceStart = start;
       while (true) {
@@ -176,6 +185,7 @@ function emitOutputs(now) {
 
 function loadSave(saveBytes, savedAt, now, requestedSlot, sendInit) {
   active = false;
+  dialHold = { left: 0, right: 0 };
   loopGeneration++;
   if (timer !== null) clearTimeout(timer);
   timer = null;
@@ -545,6 +555,11 @@ self.onmessage = async (event) => {
         if (machine) machine.dial(msg.delta | 0);
         break;
       }
+      case 'dial-hold': {
+        const dir = msg.direction === 'left' ? 'left' : msg.direction === 'right' ? 'right' : null;
+        if (dir) dialHold[dir] = msg.active ? performance.now() + 360 : 0;
+        break;
+      }
       case 'speed': {
         speed = Math.max(0.25, Math.min(8, Number(msg.value) || 1));
         rebase();
@@ -613,6 +628,7 @@ self.onmessage = async (event) => {
       }
       case 'shutdown': {
         active = false;
+        dialHold = { left: 0, right: 0 };
         loopGeneration++;
         if (timer !== null) clearTimeout(timer);
         timer = null;
