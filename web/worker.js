@@ -523,6 +523,23 @@ function applyAdvanced(changes = {}, appearance = null) {
   return { ...modifierInfo(true), applied: appearanceChanged ? '宠物外观与状态' : '高级存档修改' };
 }
 
+// H717 keeps the live save in the B bank while the Paramix menu's set_load()
+// reads the A bank.  Keep A in sync when the game has left A as erased flash.
+if (typeof setInterval === 'function') {
+  setInterval(() => {
+    try {
+      if (!machine) return;
+      const a = machine.read_flash(0xEFE000, 0x1000);
+      if (!a || a.length !== 0x1000) return;
+      let allFF = true;
+      for (let i = 0; i < a.length; i++) if (a[i] !== 0xFF) { allFF = false; break; }
+      if (!allFF) return;
+      const b = machine.read_flash(0xEFF000, 0x1000);
+      if (b && b.length === 0x1000) machine.write_flash(0xEFE000, b);
+    } catch (_) {}
+  }, 100);
+}
+
 self.onmessage = async (event) => {
   const msg = event.data || {};
   try {
