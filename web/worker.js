@@ -599,6 +599,19 @@ self.onmessage = async (event) => {
         }, [bytes.buffer]);
         break;
       }
+      case 'six-info': {
+        const id = msg.id;
+        try {
+          const image = readFullFlash();
+          const six = image.length >= 0x10F004 && (
+            (image[0x10F000] | (image[0x10F001] << 8) | (image[0x10F002] << 16) | (image[0x10F003] << 24)) >>> 0
+          ) === 0x31584953;
+          post({ type: 'six-info', id, ok: true, six });
+        } catch (error) {
+          post({ type: 'six-info', id, ok: false, error: error && error.message ? error.message : String(error) });
+        }
+        break;
+      }
       case 'modifier-info': {
         const id = msg.id;
         try {

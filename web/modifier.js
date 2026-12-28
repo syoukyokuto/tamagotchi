@@ -542,9 +542,13 @@ export function patchAdvancedSettingsPage(page, family, changes, config) {
     const names = PROFILE_FIELD_NAMES[family] || [];
     const fieldOffset = layout.field;
     if (fieldOffset === null || fieldOffset === undefined || !names.length) throw new Error('当前版本没有当前区域字段');
-    if (family === 'gen3' && next[0xF0F] === 0x5A) throw new Error('六区域 ROM 的当前区域切换需使用区域存档功能，暂不支持直接改写');
+    if (family === 'gen3' && next[0xF0F] === 0x5A && changes.sixSet === undefined) throw new Error('六区域 ROM 的当前区域切换需使用区域存档功能，暂不支持直接改写');
     const value = editorNumber(changes.field, names.length - 1);
     next[fieldOffset] = value;
+  }
+  if (changes.sixSet !== undefined) {
+    if (family !== 'gen3') throw new Error('只有 Tropical/Glacier 六区域 ROM 有六区域组切换');
+    next[0xF04] = changes.sixSet ? 1 : 0;
   }
   if (changes.cells) {
     const known = cellIdsFor(next, family, config);
