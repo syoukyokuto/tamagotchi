@@ -270,57 +270,12 @@
       </section>
       <section class="settings-section">
         <h3>存档修改器（本机）</h3>
-        <p class="setting-help">时间跳跃、金币与道具修改都只作用于你自己的本机存档。每次写入前会自动创建一个“修改前备份”存档，宠物和进度字段会在写入前校验保持不变。</p>
+        <p class="setting-help">修改器的全部功能已整合在此“设置”面板中：时间跳跃、金币与道具、宠物/状态/外观、区域与图鉴。每次写入前会自动创建一个“修改前备份”存档。</p>
         <div class="inline-actions">
-          <button id="btnOpenModifier" class="secondary small" type="button">打开修改器</button>
+          <button id="btnOpenModifier" class="secondary small" type="button">刷新修改器</button>
         </div>
       </section>
-      <section class="settings-section">
-        <h3>本机诊断</h3>
-        <div class="diagnostics" id="diagnostics">
-          <div><span>实测速度（滚动）</span><strong id="diagSpeed">—</strong></div>
-          <div><span>累计模拟时间</span><strong id="diagGuest">—</strong></div>
-          <div><span>累计指令</span><strong id="diagInstr">—</strong></div>
-          <div><span>等待跳过</span><strong id="diagWaits">—</strong></div>
-          <div><span>当前 PC</span><strong id="diagPc">—</strong></div>
-          <div><span>错误</span><strong id="diagError">—</strong></div>
-          <div><span>音频</span><strong id="diagAudio">—</strong></div>
-          <div><span>安全上下文</span><strong id="diagContext">—</strong></div>
-        </div>
-        <p class="setting-help">速度以原机 96 MHz 为 1×。这里的数字只用于调试，不代表游戏成就。</p>
-      </section>
-      <section class="settings-section">
-        <h3>ROM 与安装</h3>
-        <div class="rom-info">
-          <div><span>当前 ROM</span><strong id="settingRomName">—</strong></div>
-          <div><span>来源</span><strong id="settingRomSource">—</strong></div>
-          <div><span>大小</span><strong id="settingRomSize">—</strong></div>
-        </div>
-        <div class="inline-actions">
-          <button id="btnReplaceRom" class="secondary small" type="button">导入其他 ROM</button>
-          <button id="btnInstall" class="secondary small" type="button" hidden>安装到主屏幕</button>
-        </div>
-        <p class="setting-help" id="installHelp">iPhone Safari：点击分享按钮，然后选择“添加到主屏幕”。添加到主屏幕后可以全屏、离线使用。</p>
-      </section>
-      <section class="settings-section about-section">
-        <h3>关于</h3>
-        <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC、角色/道具目录扫描、Tama File/任务模型和外观重建补丁参考 TamaParadiseModifier、<a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a> 与 <a href="https://github.com/mameise/Paramix-Studio" target="_blank" rel="noopener">Paramix Studio</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
-        <p class="setting-help">角色外观预览图在联网时从 <a href="https://iceomort.github.io/tamaparageneratorv2/" target="_blank" rel="noopener">TamaParaGenerator v2</a> 加载（游戏图片版权属 Bandai），不存储在本仓库或离线缓存。</p>
-        <p class="setting-help"><a href="./MODIFIER.md" target="_blank" rel="noopener">修改器实现与限制</a> · <a href="./analysis/Paramix-Studio.md" target="_blank" rel="noopener">Paramix 分析</a> · <a href="./analysis/ParaLab.md" target="_blank" rel="noopener">ParaLab 分析</a> · <a href="https://github.com/syoukyokuto/tamagotchi" target="_blank" rel="noopener">源代码仓库</a> · <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
-      </section>
-    </div>
-  </dialog>
 
-  <!-- Local save modifier dialog -->
-  <dialog id="modifierDialog" class="modal wide-modal modifier-modal">
-    <div class="modal-head">
-      <div>
-        <div class="modal-kicker">本机存档修改</div>
-        <h2>修改器</h2>
-      </div>
-      <button class="modal-close" type="button" data-close="modifierDialog" aria-label="关闭">×</button>
-    </div>
-    <div class="modal-body">
       <div id="modifierStatus" class="modifier-status">正在读取存档…</div>
       <section class="settings-section">
         <h3>时间跳跃</h3>
@@ -484,7 +439,54 @@
       </section>
       <div id="modifierError" class="form-error" role="alert" hidden></div>
       <p class="modal-footnote">修改器只修改本机当前存档；写入后游戏会按修改后的存档重新载入。每次应用前会自动生成一个“修改前备份”存档。</p>
+    
+
+      <section class="settings-section">
+        <h3>本机诊断</h3>
+        <div class="diagnostics" id="diagnostics">
+          <div><span>实测速度（滚动）</span><strong id="diagSpeed">—</strong></div>
+          <div><span>累计模拟时间</span><strong id="diagGuest">—</strong></div>
+          <div><span>累计指令</span><strong id="diagInstr">—</strong></div>
+          <div><span>等待跳过</span><strong id="diagWaits">—</strong></div>
+          <div><span>当前 PC</span><strong id="diagPc">—</strong></div>
+          <div><span>错误</span><strong id="diagError">—</strong></div>
+          <div><span>音频</span><strong id="diagAudio">—</strong></div>
+          <div><span>安全上下文</span><strong id="diagContext">—</strong></div>
+        </div>
+        <p class="setting-help">速度以原机 96 MHz 为 1×。这里的数字只用于调试，不代表游戏成就。</p>
+      </section>
+      <section class="settings-section">
+        <h3>ROM 与安装</h3>
+        <div class="rom-info">
+          <div><span>当前 ROM</span><strong id="settingRomName">—</strong></div>
+          <div><span>来源</span><strong id="settingRomSource">—</strong></div>
+          <div><span>大小</span><strong id="settingRomSize">—</strong></div>
+        </div>
+        <div class="inline-actions">
+          <button id="btnReplaceRom" class="secondary small" type="button">导入其他 ROM</button>
+          <button id="btnInstall" class="secondary small" type="button" hidden>安装到主屏幕</button>
+        </div>
+        <p class="setting-help" id="installHelp">iPhone Safari：点击分享按钮，然后选择“添加到主屏幕”。添加到主屏幕后可以全屏、离线使用。</p>
+      </section>
+      <section class="settings-section about-section">
+        <h3>关于</h3>
+        <p class="setting-help">Paradise Web 是一个非官方粉丝项目，与 Bandai 无关。模拟器核心来自 <a href="https://github.com/infinition/capybara" target="_blank" rel="noopener">Capybara</a>（GPL-3.0）；存档修改器的字段布局、CRC、角色/道具目录扫描、Tama File/任务模型和外观重建补丁参考 TamaParadiseModifier、<a href="https://github.com/x43x61x69/ParaLab" target="_blank" rel="noopener">ParaLab</a> 与 <a href="https://github.com/mameise/Paramix-Studio" target="_blank" rel="noopener">Paramix Studio</a>（GPL-3.0-or-later）。本页面不包含 ROM、存档或设备密钥。</p>
+        <p class="setting-help">角色外观预览图在联网时从 <a href="https://iceomort.github.io/tamaparageneratorv2/" target="_blank" rel="noopener">TamaParaGenerator v2</a> 加载（游戏图片版权属 Bandai），不存储在本仓库或离线缓存。</p>
+        <p class="setting-help"><a href="./MODIFIER.md" target="_blank" rel="noopener">修改器实现与限制</a> · <a href="./analysis/Paramix-Studio.md" target="_blank" rel="noopener">Paramix 分析</a> · <a href="./analysis/ParaLab.md" target="_blank" rel="noopener">ParaLab 分析</a> · <a href="https://github.com/syoukyokuto/tamagotchi" target="_blank" rel="noopener">源代码仓库</a> · <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">许可与第三方声明</a> · <a href="./LICENSE" target="_blank" rel="noopener">GPL-3.0</a></p>
+      </section>
     </div>
+  </dialog>
+
+  <!-- Local save modifier dialog -->
+  <dialog id="modifierDialog" class="modal wide-modal modifier-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-kicker">本机存档修改</div>
+        <h2>修改器</h2>
+      </div>
+      <button class="modal-close" type="button" data-close="modifierDialog" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body"></div>
   </dialog>
 
   <!-- Rename dialog -->

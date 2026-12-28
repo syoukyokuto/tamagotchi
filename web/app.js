@@ -1277,7 +1277,7 @@ function syncModifierDraftUI() {
     dom.btnModAdvancedReset.disabled = state.modifierBusy || !state.modifierInfo || !dirty;
   }
   if (dirty) {
-    for (const control of dom.modifierDialog.querySelectorAll(
+    for (const control of dom.settingsDialog.querySelectorAll(
       '[data-skip-seconds], #btnModPointsApply, #btnModPointsMax, #btnModItemApply, #btnModFillItems, #btnModAddMissing',
     )) control.disabled = true;
   }
@@ -1508,7 +1508,7 @@ function renderModifierAdvancedInfo(info, busy) {
 function renderModifierInfo() {
   const info = state.modifierInfo;
   const busy = state.modifierBusy;
-  const controls = dom.modifierDialog.querySelectorAll('button, input, select');
+  const controls = dom.settingsDialog.querySelectorAll('button, input, select');
   for (const control of controls) {
     if (control.hasAttribute('data-close')) continue;
     control.disabled = busy || !info;
@@ -1607,13 +1607,11 @@ async function refreshModifierInfo() {
 
 async function openModifierDialog() {
   if (!state.ready) return;
-  if (dom.settingsDialog.open) dom.settingsDialog.close();
   releaseAllInputs();
   state.modifierInfo = null;
   state.modifierBusy = true;
   state.modifierAdvancedDirty = false;
   dom.modifierError.hidden = true;
-  if (!dom.modifierDialog.open) dom.modifierDialog.showModal();
   renderModifierInfo();
   await refreshModifierInfo();
 }
@@ -2657,6 +2655,7 @@ function openDialog(id) {
   if (id === 'savesDialog') { renderSaveList(); renderCurrentCard(); }
   releaseAllInputs();
   if (!dialog.open) dialog.showModal();
+  if (id === 'settingsDialog') void openModifierDialog();
 }
 
 function askConfirm(title, text, okLabel = '确认') {
@@ -2834,10 +2833,11 @@ function bindAppEvents() {
     openImportDialog(false);
   });
   dom.btnOpenModifier.addEventListener('click', () => {
-    if (dom.settingsDialog.open) dom.settingsDialog.close();
     void openModifierDialog();
+    const status = document.getElementById('modifierStatus');
+    if (status) status.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
-  for (const button of dom.modifierDialog.querySelectorAll('[data-skip-seconds]')) {
+  for (const button of dom.settingsDialog.querySelectorAll('[data-skip-seconds]')) {
     button.addEventListener('click', () => {
       void requestModifierTimeSkip(Number(button.dataset.skipSeconds));
     });
