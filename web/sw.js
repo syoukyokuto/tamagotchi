@@ -1,11 +1,13 @@
 // Offline app-shell cache.  User ROMs and saves live in IndexedDB and are never
 // fetched by this service worker or sent anywhere.
-const VERSION = 'paradise-web-v17';
+const VERSION = 'paradise-web-v19';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './menu-touch.js',
+  './language.js',
   './six-field.js',
   './worker.js',
   './db.js',
@@ -35,7 +37,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
+    const keys = (await caches.keys()).filter(key => key.startsWith('paradise-web-v'));
     const hadOldCache = keys.some((key) => key !== VERSION);
     await Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key)));
     await self.clients.claim();

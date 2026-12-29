@@ -66,6 +66,7 @@
       <div class="topbar-right">
         <div id="statusPill" class="status-pill" aria-live="polite">未载入 ROM</div>
         <div class="top-actions" role="group" aria-label="应用操作">
+          <button type="button" class="chip-btn" data-language>日本語</button>
           <button id="btnSaves" class="chip-btn" type="button" disabled>存档</button>
           <button id="btnSettings" class="chip-btn" type="button" disabled>设置</button>
           <button id="btnFullscreen" class="chip-btn" type="button" disabled>全屏</button>
@@ -98,7 +99,7 @@
               </div>
               <div class="screen-glare" aria-hidden="true"></div>
               <div class="wake-hint" id="wakeHint">
-                <span>按 <b>A</b> 唤醒</span>
+                <span>轻触屏幕或按 <b>A</b> 唤醒</span>
                 <small>首次开机可能需要设置日期与时间</small>
               </div>
             </div>
@@ -118,7 +119,7 @@
               </div>
             </div>
           </div>
-          <div class="device-foot">A 选择 · B 确认 · C 取消 · 双指缩放屏幕</div>
+          <div class="device-foot">点选菜单 · 上下滑动选择 · 右滑返回</div>
         </div>
         <p class="device-note">非官方粉丝项目 · 仅用于运行你本人拥有的设备 ROM</p>
       </section>
@@ -168,6 +169,7 @@
         <div class="modal-kicker">本地导入</div>
         <h2 id="importTitle">导入你的 ROM</h2>
       </div>
+      <button type="button" class="chip-btn" data-language>日本語</button>
       <button class="modal-close" type="button" data-close="importDialog" aria-label="关闭" hidden>×</button>
     </div>
     <div class="modal-body">
@@ -238,6 +240,15 @@
       <button class="modal-close" type="button" data-close="settingsDialog" aria-label="关闭">×</button>
     </div>
     <div class="modal-body settings-body">
+      <section class="settings-section">
+        <label class="switch-row" for="touchToggle">
+          <span><strong>屏幕触控</strong>
+            <small>识别到三、四行菜单时点选进入。两行菜单请用 B 确认第二项。其他画面点上、下移动，中间确认。左滑 A，右滑 C，双指缩放。放大后拖动平移。</small>
+          </span>
+          <input id="touchToggle" type="checkbox" checked>
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+      </section>
       <section class="settings-section">
         <h3>声音</h3>
         <label class="switch-row" for="soundToggle">
@@ -529,6 +540,7 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script type="module" src="./language.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./six-field.js"></script>
 </body>
