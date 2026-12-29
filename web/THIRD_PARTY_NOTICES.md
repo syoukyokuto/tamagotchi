@@ -102,3 +102,7 @@ Item and character names shown in the local modifier are scanned at runtime from
 the user's own ROM. Character preview pictures are fetched at runtime from the
 public TamaParaGenerator v2 fan site, not stored in this repository. The web app
 contains no game ROM, save data, firmware, or device key.
+
+## xBRZ
+
+The optional LCD filter uses [xbrz-js 1.9.2](https://github.com/Jimbly/xbrz-js), a JavaScript port of Zenju’s xBRZ, under GPL-3.0. Adapted ES module source is included in xbrz.js. See LICENSE.

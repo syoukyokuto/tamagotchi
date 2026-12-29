@@ -1,3 +1,4 @@
+import { xbrzScale } from './xbrz.js';
 import { menuFrame, menuTap } from './menu-touch.js';
 import {
   deleteRom, deleteSave, getRom, getSave, listSaves, putRom, putSave,
@@ -11,7 +12,7 @@ import {
 const CLOCK = 96_000_000;
 const SETTINGS_KEY = 'paradise-web-settings-v1';
 const DEFAULT_SETTINGS = {
-  romId: null, slotId: null, touch: true, sound: true, volume: 0.65, speed: 1, zoom: 1,
+  romId: null, slotId: null, quality: 1, touch: true, sound: true, volume: 0.65, speed: 1, zoom: 1,
 };
 const SPEEDS = [0.5, 1, 2, 4];
 
@@ -220,6 +221,7 @@ function loadSettings() {
       if (parsed && typeof parsed === 'object') {
         if (typeof parsed.romId === 'string' || parsed.romId === null) state.settings.romId = parsed.romId;
         if (typeof parsed.slotId === 'string' || parsed.slotId === null) state.settings.slotId = parsed.slotId;
+        if ([1,2,4,6].includes(parsed.quality)) state.settings.quality = parsed.quality;
         if (typeof parsed.touch === 'boolean') state.settings.touch = parsed.touch;
         if (typeof parsed.sound === 'boolean') state.settings.sound = parsed.sound;
         if (Number.isFinite(Number(parsed.volume))) state.settings.volume = clamp(Number(parsed.volume), 0, 1);
@@ -841,18 +843,57 @@ function setAppState(value) {
   dom.app.dataset.state = value;
 }
 
+const qualityButtons = document.querySelectorAll('[data-quality]');
+let rawFrame = null;
+let outputImage, outputPixels;
+
+function applyQuality() {
+  const scale = state.settings.quality;
+  for (const button of qualityButtons) {
+    const selected = Number(button.dataset.quality) === scale;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  const size = 128 * scale;
+  canvas.width = canvas.height = size;
+  canvas.style.imageRendering = scale === 1 ? '' : 'auto';
+  outputImage = new ImageData(size, size);
+  outputPixels = new Uint32Array(outputImage.data.buffer);
+  if (rawFrame) paintFrame(rawFrame);
+  else clearCanvas();
+}
+
+function paintFrame(data) {
+  if (state.settings.quality === 1) outputImage.data.set(data);
+  else xbrzScale(state.settings.quality, new Uint32Array(data.buffer), outputPixels,
+    128, 128, 'argbUnbuffered');
+  ctx.putImageData(outputImage, 0, 0);
+}
+
 function clearCanvas() {
+  rawFrame = null;
   if (!ctx) return;
   ctx.fillStyle = '#02030a';
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function sameFrame(a, b) {
+  if (!a || a.length !== b.length) return false;
+  const prev = new Uint32Array(a.buffer);
+  const next = new Uint32Array(b.buffer);
+  for (let i = 0; i < prev.length; i++) if (prev[i] !== next[i]) return false;
+  return true;
 }
 
 function drawFrame(buffer) {
   if (!ctx || !buffer) return;
   try {
     const data = new Uint8ClampedArray(buffer);
-    const image = new ImageData(data, 128, 128);
-    ctx.putImageData(image, 0, 0);
+    // Recognize menus on the native LCD even when display scaling is enabled.
+    if (!sameFrame(rawFrame, data)) {
+      rawFrame = data;
+      paintFrame(data);
+    }
     if (pendingMenu) checkMenuFrame(data);
     if (!dom.wakeHint.hidden) {
       // Any non-black content means the firmware has lit the LCD.
@@ -2636,7 +2677,7 @@ function bindScreenGestures() {
       if (row < 0 || row > 1) return;
       if (!dom.wakeHint.hidden) action = 'a';
       else {
-        const frame = menuFrame(ctx.getImageData(0,0,128,128).data);
+        const frame = menuFrame(rawFrame || new Uint8ClampedArray(128 * 128 * 4));
         action = menuTap(frame,row*128) ?? (row < 1/3 ? -1 : row > 2/3 ? 1 : 'b');
         if (action === 'ignore') return;
         if (action === 'disabled') return showToast('此项暂不可用',1200);
@@ -3125,6 +3166,14 @@ function bindAppEvents() {
 
 async function boot() {
   loadSettings();
+  for (const button of qualityButtons) {
+    button.addEventListener('click', () => {
+      state.settings.quality = Number(button.dataset.quality);
+      saveSettings();
+      applyQuality();
+    });
+  }
+  applyQuality();
   const secureContext = window.isSecureContext !== false;
   if (dom.insecureBanner) dom.insecureBanner.hidden = secureContext;
   if (dom.diagContext) dom.diagContext.textContent = secureContext ? '安全（HTTPS / localhost）' : '不安全（HTTP 局域网）';
